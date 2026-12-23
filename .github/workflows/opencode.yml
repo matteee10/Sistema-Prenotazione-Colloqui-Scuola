@@ -1,20 +1,53 @@
-name: OpenCode Review
+name: OpenCode Auto PR
+
 on:
-  pull_request:
-    types: [opened, synchronize]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Cosa deve fare OpenCode?'
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 jobs:
-  review:
+  auto-pr:
     if: github.actor == 'matteee10'
     runs-on: ubuntu-latest
     steps:
-- uses: actions/checkout@v4
+- name: Checkout repository
+        uses: actions/checkout@v4
+
 - name: Install OpenCode
         run: curl -fsSL https://opencode.ai/v2/install | bash
-- name: Run OpenCode
+
+- name: Configure Git
+        run: |
+          git config user.name "opencode-bot"
+          git config user.email "opencode-bot@users.noreply.github.com"
+
+- name: Create branch and run OpenCode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        run: opencode run --standalone --archived --format json "Fai una code review del diff rispetto al branch base"
+          TASK: ${{ inputs.task }}
+        run: |
+          BRANCH="opencode/auto-$(date +%s)"
+          git checkout -b "$BRANCH"
+          opencode run --standalone --archived --auto "$TASK"
+          echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
+
+- name: Commit, Push and Open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK: ${{ inputs.task }}
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "OpenCode: $TASK"
+            git push -u origin "$BRANCH"
+            gh pr create --title "OpenCode: $TASK" --body "Modifiche  per la richiesta: **$TASK**"
+          else
+            echo "Nessuna modifica rilevata."
+          fi
