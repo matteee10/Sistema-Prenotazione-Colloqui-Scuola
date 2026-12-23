@@ -1,7 +1,14 @@
-node_modules/
+# Dati locali
 data/*.db
-data/*.db-wal
-data/*.db-shm
+data/*.db-*
+
+# PHP
 .env
-.DS_Store
+logs/
 *.log
+
+# Backup
+backups/
+
+# Node eliminato dalla versione PHP
+node_modules/
