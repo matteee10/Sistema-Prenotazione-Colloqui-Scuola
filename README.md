@@ -1,70 +1,223 @@
-# Sistema Prenotazione Colloqui Scuola
+# Sistema di Prenotazione Colloqui Scuola
 
-Sistema PHP + SQLite per gestire le code dei colloqui scuola-famiglia sul Raspberry Pi.
+![PHP](https://img.shields.io/badge/PHP-777BB4?logo=php&logoColor=white)
+![SQLite](https://img.shields.io/badge/database-SQLite-003B57?logo=sqlite&logoColor=white)
+![Apache](https://img.shields.io/badge/server-Apache-D22128?logo=apache&logoColor=white)
+![Deployment](https://img.shields.io/badge/deploy-Raspberry%20Pi-C51A4A?logo=raspberrypi&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-## Funzionamento
+Sistema locale per la gestione digitale delle code dei colloqui scuola-famiglia.
 
-- **Famiglie:** `https://NOME.duckdns.org/`
-- **Docenti:** `https://NOME.duckdns.org/docente`
-- **Amministrazione:** `https://NOME.duckdns.org/admin?k=CHIAVE`
+- **Niente app da installare:** i genitori inquadrano semplicemente un QR code.
+- **Niente cloud, niente account:** tutto gira sul Raspberry Pi della scuola.
+- **Privacy by design:** nelle schermate pubbliche compaiono solo numeri progressivi, mai nomi.
+- **Zero costi ricorrenti:** PHP nativo + SQLite locale, senza framework e senza dipendenze commerciali.
 
-Le famiglie prendono numeri progressivi senza indicare nome o dati personali.
-I dati restano nel file `data/colloqui.db` sul Raspberry.
+---
 
-## Installazione sul Raspberry
+## Indice
+
+- [Come funziona](#come-funziona)
+- [Requisiti](#requisiti)
+- [Avvio rapido](#avvio-rapido)
+- [Installazione su Raspberry Pi 5](#installazione-su-raspberry-pi-5)
+- [Variabili d'ambiente](#variabili-dambiente)
+- [Dominio e HTTPS](#dominio-e-https)
+- [Struttura del progetto](#struttura-del-progetto)
+- [Privacy, dati e sicurezza](#privacy-dati-e-sicurezza)
+- [Limitazioni note](#limitazioni-note)
+- [Licenza](#licenza)
+
+---
+
+## Come funziona
+
+- **Famiglie (`/`)**: cercano il docente per nome/aula o arrivano dal QR con `/?t=ID`, visualizzano il tempo medio del docente con avvertenza sulla variabilità, prendono un numero con conferma e monitorano la coda. Possono rinunciare al turno.
+- **Docenti (`/docente`)**: accedono con password alfanumerica, visualizzano la coda e il tempo medio, impostano lo stato pubblico (**Presente / Assente / Torna subito**) e chiamano, saltano o richiamano i numeri. Possono terminare o riaprire i propri colloqui.
+- **Amministrazione (`/admin`)**: accesso con PIN amministratore opzionalmente protetto da chiave, gestione docenti, generazione/stampa QR, azzeramento code, apertura/chiusura globale, auto-reset, backup SQLite e cambio PIN.
+
+Quando i colloqui sono terminati, la home mostra:
+
+> **I colloqui sono finiti. Se hai bisogno di un colloquio con un docente, prenotalo tramite il registro elettronico.**
+
+---
+
+## Requisiti
+
+- Raspberry Pi con Raspberry Pi OS
+- PHP 8.2 o superiore
+- Apache 2.4 con moduli `rewrite`, `headers` e `ssl`
+- Estensione PHP `pdo_sqlite`
+- Nessun framework PHP
+- Nessuna dipendenza npm
+
+---
+
+## Avvio rapido
+
+Sul Raspberry Pi:
 
 ```bash
-sudo apt update
-sudo apt install -y apache2 php libapache2-mod-php php-sqlite3 certbot python3-certbot-dns-duckdns
-sudo a2enmod rewrite headers ssl
-sudo systemctl enable --now apache2
-
-sudo mkdir -p /var/www/colloqui
-sudo cp -a . /var/www/colloqui/
-sudo chown -R www-data:www-data /var/www/colloqui/data
-sudo chmod 750 /var/www/colloqui/data
+git clone https://github.com/matteee10/Sistema-Prenotazione-Colloqui-Scuola.git
+cd Sistema-Prenotazione-Colloqui-Scuola
+sudo bash install-apache.sh
 ```
 
-Configura Apache con `install/apache-colloqui.conf` e abilita HTTPS con Certbot.
+Apri nel browser:
 
-## URL gratuito + HTTPS
+- **Famiglie:** `http://IP_DEL_RASPBERRY/`
+- **Docenti:** `http://IP_DEL_RASPBERRY/docente`
+- **Amministrazione:** `http://IP_DEL_RASPBERRY/admin`
 
-Consigliata: **DuckDNS + Certbot DNS-01**. È necessario aprire solo la porta 443 sul router.
-Se la rete usa CGNAT, usare un Cloudflare Tunnel con dominio Cloudflare.
+> **PIN amministratore iniziale:** `1234`. Cambialo subito da `/admin`.
+
+---
+
+## Installazione su Raspberry Pi 5
+
+1. Installa Apache, PHP e SQLite:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y apache2 php libapache2-mod-php php-sqlite3
+   sudo a2enmod rewrite headers ssl
+   ```
+
+2. Copia il progetto in `/var/www/colloqui`:
+
+   ```bash
+   sudo mkdir -p /var/www/colloqui
+   sudo cp -a public php data /var/www/colloqui/
+   sudo chown -R www-data:www-data /var/www/colloqui/data
+   sudo chmod 750 /var/www/colloqui/data
+   ```
+
+3. Attiva il VirtualHost:
+
+   ```bash
+   sudo cp install/apache-colloqui.conf /etc/apache2/sites-available/colloqui.conf
+   sudo a2ensite colloqui.conf
+   sudo systemctl restart apache2
+   ```
+
+4. Accedi come amministratore, cambia il PIN, crea i docenti e stampa i cartelli QR.
+
+5. Per applicare l'auto-reset giornaliero:
+
+   ```bash
+   (crontab -l 2>/dev/null; echo "* * * * * php /var/www/colloqui/php/cron.php") | crontab -
+   ```
+
+---
+
+## Variabili d'ambiente
+
+| Variabile | Default | Descrizione |
+| :--- | :--- | :--- |
+| `ADMIN_PIN` | `1234` | PIN amministratore iniziale, salvato come hash nel database. |
+| `ADMIN_KEY` | *(vuoto)* | Chiave opzionale che protegge `/admin` e `/api/admin/*`. |
+
+Esempio Apache:
+
+```apache
+SetEnv ADMIN_PIN "PIN-SICURO"
+SetEnv ADMIN_KEY "CHIAVE-SEGRETA"
+```
+
+Il primo accesso all'area amministrativa protetta avviene con:
+
+```text
+https://NOME.duckdns.org/admin?k=CHIAVE-SEGRETA
+```
+
+---
+
+## Dominio e HTTPS
+
+La soluzione consigliata è **DuckDNS + Certbot DNS-01**:
+
+- dominio gratuito tipo `nome.duckdns.org`;
+- certificato HTTPS gratuito Let's Encrypt;
+- nessuna porta aperta oltre la `443`;
+- URL stabile per i QR stampati.
+
+Installazione DuckDNS + Certbot:
 
 ```bash
+mkdir -p ~/duckdns
+sudo apt install -y certbot python3-certbot-dns-duckdns
+
+(crontab -l 2>/dev/null; echo '*/5 * * * * curl -s "https://www.duckdns.org/update?domains=NOME&token=TOKEN&ip="') | crontab -
+
+sudo mkdir -p /etc/letsencrypt/duckdns
+printf 'dns_duckdns_token = TOKEN\n' | sudo tee /etc/letsencrypt/duckdns/duckdns.ini
+sudo chmod 600 /etc/letsencrypt/duckdns/duckdns.ini
+
 sudo certbot certonly --dns-duckdns \
   --dns-duckdns-credentials /etc/letsencrypt/duckdns/duckdns.ini \
   -d NOME.duckdns.org
 ```
 
-## Sicurezza
+Sul router, inoltra la porta TCP `443` verso l'indirizzo IP del Raspberry sulla porta `443`.
 
-- Il database è fuori dalla cartella pubblica Apache.
-- Sessioni PHP con cookie `HttpOnly` e `SameSite=Lax`.
-- PIN/password salvati con `password_hash()`.
-- `PDO` usa query parametrizzate.
-- SQLite usa transazioni e numerazione atomica.
-- La chiave `ADMIN_KEY` nasconde il portale amministrazione.
-- Azzera i ticket a fine serata o abilita l'auto-reset giornaliero.
+Se la rete scolastica usa CGNAT o blocca il port forwarding, usare **Cloudflare Tunnel** con un dominio gratuito aggiunto a Cloudflare DNS.
 
-## Struttura
+---
+
+## Struttura del progetto
 
 ```text
-php/config.php       Configurazione, cookie, risposte JSON
-php/db.php           Schema SQLite e connessione
-php/auth.php         Login docenti/admin
-public/api.php       API PHP
-public/index.php     Pagina famiglie
-public/docente.php   Pagina docente
-public/admin.php     Pagina amministrazione
-public/style.css     Stile comune
-public/common.js     Chiamate API comuni
-public/qrcode.min.js QR locale
+Sistema-Prenotazione-Colloqui-Scuola/
+├── public/
+│   ├── index.php       # Pagina famiglie
+│   ├── docente.php     # Pagina docente
+│   ├── admin.php       # Amministrazione
+│   ├── api.php         # Router API PHP
+│   ├── common.js       # Funzioni JavaScript condivise
+│   ├── style.css       # Stile responsive
+│   └── qrcode.min.js   # Libreria QR locale
+├── php/
+│   ├── config.php      # Configurazione e cookie sessione
+│   ├── db.php          # Schema SQLite e connessione PDO
+│   ├── auth.php        # Login, sessioni e gate admin
+│   └── cron.php        # Auto-reset giornaliero
+├── install/
+│   └── apache-colloqui.conf
+├── install-apache.sh
+├── data/               # Database SQLite locale
+└── README.md
 ```
 
-## Aggiornamento IP DuckDNS
+---
 
-```bash
-(crontab -l 2>/dev/null; echo '*/5 * * * * curl -s "https://www.duckdns.org/update?domains=NOME&token=TOKEN&ip="') | crontab -
-```
+## Privacy, dati e sicurezza
+
+- **Nessun dato personale raccolto:** alle famiglie viene chiesto e salvato solo il numero progressivo.
+- **Database locale:** i dati sono salvati in `data/colloqui.db`.
+- **Pulizia:** a fine serata usare **Azzera tutte le code** oppure scaricare il backup SQLite.
+- **Password/PIN:** i segreti sono salvati con `password_hash()`.
+- **SQL:** tutte le query dinamiche usano PDO con parametri.
+- **Transazioni:** SQLite usa `BEGIN IMMEDIATE` per evitare numeri duplicati.
+- **SQLite:** `WAL`, `synchronous=NORMAL` e `busy_timeout=5000`.
+- **Sessioni:** cookie `HttpOnly`, `SameSite=Lax`, `Secure` quando arriva HTTPS.
+- **Rate limit:** login e presa turno sono limitati per sessione/IP logica.
+- **Idempotenza:** il ticket usa `ctok` per evitare duplicati accidentali.
+- **Area admin:** può essere nascosta con `ADMIN_KEY`.
+
+---
+
+## Limitazioni note
+
+Scelte architetturali volutamente semplici:
+
+- **Nessun framework:** manutenzione e lettura del codice sono più semplici.
+- **PHP + SQLite:** adatto al tipico utilizzo scolastico su un singolo Raspberry.
+- **Sessioni PHP:** in caso di riavvio, docenti/admin devono ripetere il login.
+- **Aggiornamento:** il frontend usa polling periodico come fallback leggero.
+- **Esposizione internet:** usare HTTPS e chiave amministratore; non esporre direttamente la cartella `php/` o `data/`.
+
+---
+
+## Licenza
+
+Distribuito con licenza MIT.
