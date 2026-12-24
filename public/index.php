@@ -156,6 +156,7 @@
     let lastAhead = null;
     let globalOpen = true;
     let lastStatus = null;
+    let lastRecallAt = 0;
 
     function loadTicketsMap() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
@@ -287,34 +288,19 @@
         if (currentTicket) renderMyTicket(status);
       };
 
-      if (window.EventSource) {
-        const es = new EventSource(`/api/teachers/${teacherId}/stream`);
-        eventSource = es;
-        es.addEventListener('status', (e) => {
-          try { apply(JSON.parse(e.data)); } catch { /* ignore */ }
-        });
-        es.addEventListener('recall', (e) => {
-          try {
-            const data = JSON.parse(e.data);
-            if (currentTicket && Number(data.number) === Number(currentTicket.number)) {
-              const n = $('recallNotice');
-              n.style.display = 'block';
-              n.innerHTML = `<strong>Richiamato dal docente!</strong> Il tuo numero ${fmtNum(data.number)} è stato chiamato di nuovo alle ${formatDateTime()}.`;
-              if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
-            }
-          } catch { /* ignore */ }
-        });
-        es.onerror = () => {
-          // Fallback to polling if SSE errors out (some older browsers/networks)
-          if (eventSource === es) {
-            es.close();
-            eventSource = null;
-            if (!pollTimer) pollTimer = setInterval(() => refreshStatus().catch(() => {}), 4000);
-          }
-        };
-      } else {
-        pollTimer = setInterval(() => refreshStatus().catch(() => {}), 4000);
-      }
+      // PHP usa polling leggero: nessun worker bloccato da connessioni SSE.
+      pollTimer = setInterval(() => refreshStatus().catch(() => {}), 3000);
+    }
+
+    function showRecallIfMine(status) {
+      const recall = status && status.recall;
+      if (!recall || !currentTicket || Number(recall.number) !== Number(currentTicket.number)) return;
+      if (Number(recall.at) <= lastRecallAt) return;
+      lastRecallAt = Number(recall.at);
+      const n = $('recallNotice');
+      n.style.display = 'block';
+      n.innerHTML = `<strong>Richiamato dal docente!</strong> Il tuo numero ${fmtNum(recall.number)} è stato chiamato di nuovo alle ${formatDateTime()}.`;
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
     }
 
     async function refreshStatus() {
@@ -322,6 +308,7 @@
       const status = await API.get(`/api/teachers/${selectedTeacherId}/status`);
       renderPublicStatus(status);
       if (currentTicket) renderMyTicket(status);
+      showRecallIfMine(status);
     }
 
     function renderMyTicket(status) {

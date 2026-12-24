@@ -115,7 +115,9 @@ Apri nel browser:
 | Variabile | Default | Descrizione |
 | :--- | :--- | :--- |
 | `ADMIN_PIN` | `1234` | PIN amministratore iniziale, salvato come hash nel database. |
-| `ADMIN_KEY` | *(vuoto)* | Chiave opzionale che protegge `/admin` e `/api/admin/*`. |
+| `ADMIN_KEY` | *(vuoto)* | Chiave che protegge `/admin` e `/api/admin/*` (obbligatoria online). |
+| `DB_PATH` | `data/colloqui.db` | Percorso del database SQLite. |
+| `TRUST_PROXY` | `0` | Imposta `1` solo se usi HTTPS dietro un proxy/tunnel (es. Cloudflare Tunnel). |
 
 Esempio Apache:
 
@@ -202,7 +204,8 @@ Sistema-Prenotazione-Colloqui-Scuola/
 - **Sessioni:** cookie `HttpOnly`, `SameSite=Lax`, `Secure` quando arriva HTTPS.
 - **Rate limit:** login e presa turno sono limitati per sessione/IP logica.
 - **Idempotenza:** il ticket usa `ctok` per evitare duplicati accidentali.
-- **Area admin:** può essere nascosta con `ADMIN_KEY`.
+- **Area admin:** può essere nascosta con `ADMIN_KEY`; dopo il logout serve di nuovo `/admin?k=CHIAVE`.
+- **Difese per sito pubblico:** verifica `Origin`, richiesta JSON, confronto a tempo costante per la chiave, rigenerazione dell'ID sessione al login, rate limit condiviso per IP (solo hash giornaliero), cookie `Secure`/`HttpOnly`/`SameSite=Lax`, header CSP/HSTS/X-Frame-Options, `ServerTokens Prod`, `TraceEnable Off`, `expose_php off`, blocco di file nascosti e `.db`.
 
 ---
 
