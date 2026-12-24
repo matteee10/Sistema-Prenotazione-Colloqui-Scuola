@@ -1,5 +1,5 @@
 <?php
-// Database SQLite e tutte le operazioni sulle code.
+// Database SQLite: connessione, schema, transazioni e rate limit condiviso.
 require_once __DIR__ . '/config.php';
 
 if (!is_dir(dirname(DB_PATH))) mkdir(dirname(DB_PATH), 0775, true);
@@ -33,21 +33,25 @@ CREATE TABLE IF NOT EXISTS tickets (
  done_at TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rate_limits (
+ key TEXT PRIMARY KEY,
+ window_start INTEGER NOT NULL,
+ count INTEGER NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_status ON tickets(teacher_id,status,number);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_number ON tickets(teacher_id,number);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_client ON tickets(teacher_id,client_token,status);");
 
-// Corregge il typo se il database è stato creato da una precedente bozza.
-
+// Transazione atomica per numerazione e cambi di coda.
 function runTx(callable $fn) {
     global $pdo;
-    $pdo->beginTransaction();
+    $pdo->exec('BEGIN IMMEDIATE');
     try {
         $result = $fn($pdo);
-        $pdo->commit();
+        $pdo->exec('COMMIT');
         return $result;
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($pdo->inTransaction()) $pdo->exec('ROLLBACK');
         throw $e;
     }
 }
@@ -74,4 +78,30 @@ function verifySecret(string $secret, string $stored): bool {
     return password_verify($secret, $stored);
 }
 
+// Rate limit per IP (hash) + azione, condiviso tra tutti i worker Apache.
+function rateLimit(string $key, int $limit, int $seconds): bool {
+    global $pdo;
+    $full = $key . ':' . clientKey();
+    $now = time();
+    return runTx(function ($pdo) use ($full, $limit, $seconds, $now) {
+        $st = $pdo->prepare('SELECT window_start,count FROM rate_limits WHERE key=?');
+        $st->execute([$full]);
+        $row = $st->fetch();
+        if (!$row || $now - (int) $row['window_start'] >= $seconds) {
+            $pdo->prepare('INSERT INTO rate_limits(key,window_start,count) VALUES(?,?,1)
+                           ON CONFLICT(key) DO UPDATE SET window_start=excluded.window_start,count=1')->execute([$full,$now]);
+            return true;
+        }
+        $count = (int) $row['count'] + 1;
+        $pdo->prepare('UPDATE rate_limits SET count=? WHERE key=?')->execute([$count,$full]);
+        return $count <= $limit;
+    });
+}
+
+// Pulizia periodica della tabella rate limit (una volta ogni ~10 minuti).
+if (mt_rand(1, 300) === 1) {
+    $pdo->prepare('DELETE FROM rate_limits WHERE window_start < ?')->execute([time() - 3600]);
+}
+
+// PIN admin iniziale solo al primo avvio.
 if (!settingGet('admin_pin')) settingSet('admin_pin', hashSecret(getenv('ADMIN_PIN') ?: '1234'));

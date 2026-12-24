@@ -167,19 +167,8 @@
     function startLive() {
       stopLive();
       if (!teacherId) return;
-      if (window.EventSource) {
-        const es = new EventSource(`/api/teachers/${teacherId}/stream`);
-        eventSource = es;
-        es.addEventListener('status', () => { refreshQueue().catch(() => {}); });
-        es.onerror = () => {
-          if (eventSource === es) {
-            es.close(); eventSource = null;
-            if (!pollTimer) pollTimer = setInterval(() => refreshQueue().catch(() => {}), 4000);
-          }
-        };
-      } else {
-        pollTimer = setInterval(() => refreshQueue().catch(() => {}), 4000);
-      }
+      // PHP usa polling leggero: nessun worker bloccato da connessioni SSE.
+      pollTimer = setInterval(() => refreshQueue().catch(() => {}), 3000);
     }
 
     async function loadTeachersForLogin() {
