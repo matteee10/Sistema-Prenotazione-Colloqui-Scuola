@@ -34,7 +34,8 @@ Sistema locale per la gestione digitale delle code dei colloqui scuola-famiglia.
 
 - **Famiglie (`/`)**: cercano il docente per nome/aula o arrivano dal QR con `/?t=ID`, visualizzano il tempo medio del docente con avvertenza sulla variabilità, prendono un numero con conferma e monitorano la coda. Possono rinunciare al turno.
 - **Docenti (`/docente`)**: accedono con password alfanumerica, visualizzano la coda e il tempo medio, impostano lo stato pubblico (**Presente / Assente / Torna subito**) e chiamano, saltano o richiamano i numeri. Possono terminare o riaprire i propri colloqui.
-- **Amministrazione (`/admin`)**: accesso con PIN amministratore opzionalmente protetto da chiave, gestione docenti, generazione/stampa QR, azzeramento code, apertura/chiusura globale, auto-reset, backup SQLite e cambio PIN.
+- **Amministrazione (`/admin`)**: accesso con PIN amministratore opzionalmente protetto da chiave, gestione docenti, generazione/stampa QR, schermo TV, azzeramento code, apertura/chiusura globale, auto-reset, backup SQLite e cambio PIN.
+- **Schermo TV (`/tv`, alias `/qr`)**: pagina a schermo intero da lasciare aperta su una TV all'ingresso, con un QR grande che porta direttamente al sito e 3 istruzioni brevi. L'indirizzo del QR è quello pubblico impostato in `/admin` (oppure l'indirizzo con cui è aperta la TV). Non mostra link ad aree riservate.
 
 Quando i colloqui sono terminati, la home mostra:
 
@@ -180,6 +181,7 @@ Sistema-Prenotazione-Colloqui-Scuola/
 │   ├── index.php       # Pagina famiglie
 │   ├── docente.php     # Pagina docente
 │   ├── admin.php       # Amministrazione
+│   ├── tv.php          # Schermo TV con QR all'ingresso
 │   ├── api.php         # Router API PHP
 │   ├── common.js       # Funzioni JavaScript condivise
 │   ├── style.css       # Stile responsive

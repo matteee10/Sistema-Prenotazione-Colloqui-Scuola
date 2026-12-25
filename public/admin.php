@@ -27,6 +27,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         <a href="/">Famiglie</a>
         <a href="/docente">Area docente</a>
         <a href="/admin" class="is-active">Amministrazione</a>
+        <a href="/tv">Schermo TV</a>
       </nav>
     </div>
   </header>
@@ -206,6 +207,33 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </div>
       </div>
 
+      <div class="card card-accent no-print">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-badge">▣</span>
+            <div>
+              <h3>Schermo TV all'ingresso</h3>
+              <p>Mostra il QR code a schermo intero: le famiglie inquadrano e arrivano sul sito.</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-primary btn-sm" href="/tv" target="_blank" rel="noopener">Apri schermo TV</a>
+          </div>
+        </div>
+        <div class="field" style="max-width:520px; margin-bottom:0;">
+          <label for="publicUrlInput">Indirizzo pubblico del QR (opzionale)</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">↗</span>
+            <input type="text" id="publicUrlInput" placeholder="https://nome.duckdns.org">
+          </div>
+          <div class="help">Se vuoto, la pagina /tv usa l'indirizzo con cui è aperta. Impostalo se la TV è collegata in locale ma il QR deve portare al dominio pubblico HTTPS.</div>
+        </div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-secondary btn-sm" id="savePublicUrlBtn">Salva indirizzo pubblico</button>
+          <span class="small muted" id="publicUrlStatus"></span>
+        </div>
+      </div>
+
       <div class="card card-danger no-print">
         <div class="card-header">
           <div class="card-title">
@@ -314,8 +342,31 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
       } catch (e) { /* ignore */ }
     }
 
+    async function loadPublicUrl() {
+      try {
+        const s = await API.get('/api/settings');
+        $('publicUrlInput').value = s.publicUrl || '';
+      } catch { /* ignora */ }
+    }
+
+    async function savePublicUrl() {
+      clearNotice($('notice'));
+      const url = $('publicUrlInput').value.trim();
+      setLoading($('savePublicUrlBtn'), true, 'Salvataggio...');
+      try {
+        await API.post('/api/admin/settings', { publicUrl: url });
+        $('publicUrlStatus').textContent = 'Salvato.';
+        showNotice($('notice'), 'Indirizzo pubblico aggiornato.', 'success');
+      } catch (e) {
+        showNotice($('notice'), e.message, 'error');
+      } finally {
+        setLoading($('savePublicUrlBtn'), false);
+      }
+    }
+
     async function loadInfo() {
       try {
+        await loadPublicUrl();
         const info = await API.get('/api/info');
         const urls = info.urls || [];
         if (urls.length > 0) {
@@ -623,6 +674,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     $('backupBtn').addEventListener('click', downloadBackup);
     $('saveAutoResetBtn').addEventListener('click', saveAutoResetConfig);
     $('changeAdminPinBtn').addEventListener('click', changeAdminPin);
+    $('savePublicUrlBtn').addEventListener('click', savePublicUrl);
 
     // Init
     (async () => {

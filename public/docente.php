@@ -21,6 +21,7 @@
         <a href="/">Famiglie</a>
         <a href="/docente" class="is-active">Area docente</a>
         <a href="/admin">Amministrazione</a>
+        <a href="/tv">Schermo TV</a>
       </nav>
     </div>
   </header>

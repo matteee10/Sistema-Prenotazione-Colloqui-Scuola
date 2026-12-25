@@ -72,7 +72,11 @@ if ($method === 'GET' && $route === '/api/health') jsonResponse(['ok' => true]);
 if ($method === 'GET' && $route === '/api/info') jsonResponse(['name' => APP_NAME]);
 if ($method === 'GET' && $route === '/api/settings') {
     $open = (int) $pdo->query('SELECT COUNT(*) FROM teachers WHERE active=1 AND colloqui_open=1')->fetchColumn() > 0;
-    jsonResponse(['colloquiAperti' => $open, 'colloquiOpen' => $open]);
+    jsonResponse([
+        'colloquiAperti' => $open,
+        'colloquiOpen' => $open,
+        'publicUrl' => (string) settingGet('public_url', ''),
+    ]);
 }
 if ($method === 'GET' && $route === '/api/session') {
     if (!empty($_SESSION['admin'])) {
@@ -287,6 +291,17 @@ if ($method === 'POST' && $route === '/api/admin/colloqui-open') {
     $body = requireJson();
     $pdo->prepare('UPDATE teachers SET colloqui_open=?')->execute([!empty($body['open']) ? 1 : 0]);
     jsonResponse(['ok' => true]);
+}
+
+if ($method === 'POST' && $route === '/api/admin/settings') {
+    $body = requireJson();
+    $url = trim((string) ($body['publicUrl'] ?? ''));
+    if ($url !== '' && (!preg_match('#^https?://[a-z0-9.-]+(?::\d+)?/?$#i', $url) || strlen($url) > 200)) {
+        badRequest('Inserisci un indirizzo valido, es. https://nome.duckdns.org');
+    }
+    if ($url === '') settingSet('public_url', '');
+    else settingSet('public_url', rtrim($url, '/'));
+    jsonResponse(['ok' => true, 'publicUrl' => (string) settingGet('public_url', '')]);
 }
 
 if ($method === 'GET' && $route === '/api/admin/auto-reset') {

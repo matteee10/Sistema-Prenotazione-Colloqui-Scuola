@@ -11,6 +11,7 @@ if (preg_match('#^/api/(.*)$#', $path, $m)) {
 if ($path === '/' || $path === '') { require __DIR__ . '/public/index.php'; return true; }
 if ($path === '/docente') { require __DIR__ . '/public/docente.php'; return true; }
 if ($path === '/admin') { require __DIR__ . '/public/admin.php'; return true; }
+if ($path === '/tv' || $path === '/qr') { require __DIR__ . '/public/tv.php'; return true; }
 
 // File statici (CSS, JS, qrcode.min.js).
 $file = __DIR__ . '/public' . $path;
