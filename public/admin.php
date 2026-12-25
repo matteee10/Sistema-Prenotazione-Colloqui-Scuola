@@ -172,8 +172,8 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
             <p class="small muted" style="margin-bottom:6px;">Suggerimento: stampa questo riquadro e scrivi a mano il nome dell'aula in grande. Le famiglie inquadrano il QR con la fotocamera e si apre la pagina per prendere il numero.</p>
             <div class="field no-print" style="margin-top:16px;">
               <label for="qrBaseUrl">Indirizzo base (modifica se necessario)</label>
-              <input type="text" id="qrBaseUrl" placeholder="http://192.168.1.50:3000">
-              <div class="help">Usa l'indirizzo IP del Raspberry Pi nella rete della scuola, così i telefoni dei genitori lo raggiungono.</div>
+              <input type="text" id="qrBaseUrl" placeholder="https://nome.duckdns.org">
+              <div class="help">Lascia vuoto per usare l'indirizzo pubblico HTTPS del sito, oppure inserisci l'IP del Raspberry se i genitori sono solo in rete locale.</div>
             </div>
             <div class="btn-row no-print">
               <button class="btn btn-secondary btn-sm" id="regenQrBtn">Rigenera QR con questo indirizzo</button>

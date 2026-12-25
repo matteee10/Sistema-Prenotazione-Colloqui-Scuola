@@ -29,7 +29,7 @@
       <p>Scegli il docente, prendi un numero e segui l'avanzamento in tempo reale dal tuo telefono. Nessuna app da installare.</p>
     </div>
 
-    <div id="notice" class="notice" style="display:none"></div>
+    <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
 
     <section class="card" id="endedCard" style="display:none;">
       <div class="card-header">
@@ -87,7 +87,7 @@
       </div>
 
       <div class="notice notice-info" id="avgNotice" style="display:none; margin-top:10px;"></div>
-      <div class="notice notice-warn" id="teacherClosedNotice" style="display:none; margin-top:10px;"></div>
+      <div class="notice notice-warn" id="teacherClosedNotice" role="status" aria-live="polite" style="display:none; margin-top:10px;"></div>
 
       <div class="btn-row">
         <button class="btn btn-primary btn-lg" id="takeTicketBtn">Prendi numero</button>
@@ -106,8 +106,8 @@
         <span class="pill pill-green" id="liveBadge">Aggiornamento in tempo reale</span>
       </div>
 
-      <div class="notice notice-warn" id="almostNotice" style="display:none;"></div>
-      <div class="notice notice-success" id="recallNotice" style="display:none;"></div>
+      <div class="notice notice-warn" id="almostNotice" role="status" aria-live="polite" style="display:none;"></div>
+      <div class="notice notice-success" id="recallNotice" role="alert" aria-live="assertive" style="display:none;"></div>
 
       <div class="ticket-card">
         <div class="ticket-label">Il tuo numero</div>
@@ -323,8 +323,12 @@
 
       $('almostNotice').style.display = 'none';
       $('cancelTicketBtn').disabled = false;
+      $('myTicketCard').classList.remove('is-now');
+      $('myState').classList.remove('is-now');
 
       if (currentNum !== null && currentNum === myNum) {
+        $('myTicketCard').classList.add('is-now');
+        $('myState').classList.add('is-now');
         $('myAhead').textContent = '0';
         $('myPosition').textContent = 'È il tuo turno! Vai dal docente.';
         $('myState').textContent = 'TOCCA A TE';

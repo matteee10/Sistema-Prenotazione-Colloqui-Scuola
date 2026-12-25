@@ -29,7 +29,7 @@
       <p>Accedi con il tuo PIN per chiamare il numero successivo e gestire la fila.</p>
     </div>
 
-    <div id="notice" class="notice" style="display:none"></div>
+    <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
 
     <!-- LOGIN -->
     <section class="card login-wrap" id="loginCard">

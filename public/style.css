@@ -25,6 +25,10 @@ body {
   min-height: 100vh;
 }
 a { color: var(--primary); }
+:focus-visible {
+  outline: 3px solid #d97706;
+  outline-offset: 2px;
+}
 
 .topbar {
   background: linear-gradient(135deg, #1f6a5a 0%, #2a8a74 100%);
@@ -322,6 +326,17 @@ input:focus, select:focus {
   font-size: 14px;
   color: #5f7470;
 }
+/* Evidenzia il momento in cui tocca alla famiglia. */
+.ticket-card.is-now {
+  background: linear-gradient(180deg, #e3f5ee 0%, #ffffff 100%);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(31, 106, 90, 0.12), var(--shadow);
+}
+#myState.is-now {
+  font-size: 34px;
+  letter-spacing: -0.02em;
+  color: var(--primary);
+}
 
 .pill {
   display: inline-block;
@@ -349,8 +364,12 @@ input:focus, select:focus {
 }
 .status-dot.presente { background: #2f9e6f; }
 .status-dot.assente { background: #d9534f; }
-.status-dot.torna_subito { background: #e0a12b; }
+.status-dot.torna_subito { background: #e0a12b; animation: pulse 1.6s ease-in-out infinite; }
 .status-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+@keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 .divider {
   height: 1px;
@@ -391,6 +410,7 @@ input:focus, select:focus {
 .queue-item.is-current {
   background: #f0faf7;
   border-color: #bfe0d7;
+  border-left: 4px solid var(--primary);
 }
 .queue-num {
   font-size: 22px;
@@ -475,20 +495,25 @@ tr:hover td { background: #fafbfd; }
   .hero h2 { font-size: 24px; }
   .ticket-number { font-size: 60px; }
   .stat-value { font-size: 38px; }
-  .btn-row .btn { flex: 1; }
+  #myState.is-now { font-size: 26px; }
+  .btn-row .btn { flex: 1 1 auto; }
+  .actions-cell .btn { min-width: 0; }
   th, td { padding: 10px 8px; font-size: 14px; }
 }
 
-/* Print: print only the QR panel */
-.print-header { display: none; }
+/* Elementi visibili solo quando si stampa il cartello QR. */
+.print-header, .print-steps, .no-screen { display: none; }
+@page { size: A4 portrait; margin: 14mm; }
 @media print {
   body { background: #fff; }
   .topbar, .no-print, .footer-note { display: none !important; }
   .page { margin: 0; padding: 0; max-width: none; }
   .card { box-shadow: none; border: none; padding: 0; }
   .print-area { display: block !important; }
-  .print-header {
+  .print-header, .print-steps, .no-screen {
     display: block !important;
+  }
+  .print-header {
     text-align: center;
     border-bottom: 3px solid #1f6a5a;
     padding-bottom: 12px;
@@ -497,8 +522,20 @@ tr:hover td { background: #fafbfd; }
   .print-school { font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #1f6a5a; }
   .print-teacher { font-size: 34px; font-weight: 900; margin-top: 8px; }
   .print-room { font-size: 24px; font-weight: 700; color: #334155; margin-top: 4px; }
+  .qr-box { border: 2px solid #1f6a5a; break-inside: avoid; }
   .qr-box img, .qr-box canvas { width: 360px; height: 360px; }
-  .print-steps { display: block !important; margin-top: 18px; font-size: 16px; }
+  .print-steps {
+    margin-top: 20px;
+    font-size: 16px;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 14px 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .print-steps ol { margin: 0; padding-left: 22px; }
+  .print-steps li { margin: 6px 0; }
   .qr-panel-info { display: none !important; }
   .qr-panel { justify-content: center; }
   .card-header { justify-content: center; }
