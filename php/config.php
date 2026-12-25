@@ -4,6 +4,7 @@ define('APP_NAME', 'Colloqui Scuola-Famiglia');
 define('DB_PATH', getenv('DB_PATH') ?: __DIR__ . '/../data/colloqui.db');
 define('ADMIN_KEY', trim((string) getenv('ADMIN_KEY')));
 define('TRUST_PROXY', strtolower((string) getenv('TRUST_PROXY')) === '1');
+define('PUBLIC_MODE', strtolower((string) getenv('PUBLIC_MODE')) === '1');
 
 // Cookie di sessione protetti: HttpOnly, SameSite=Lax, Secure su HTTPS.
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
@@ -14,6 +15,7 @@ session_set_cookie_params([
     'samesite' => 'Lax',
     'secure' => $https,
 ]);
+session_name('colloqui_sess');
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 
 // Header di difesa per tutte le pagine e risposte API.

@@ -79,6 +79,7 @@ if ($method === 'GET' && $route === '/api/session') {
 }
 if ($method === 'POST' && $route === '/api/logout') {
     $_SESSION = [];
+    session_regenerate_id(true);
     jsonResponse(['ok' => true]);
 }
 if ($method === 'GET' && $route === '/api/teachers') {
@@ -96,9 +97,10 @@ if (preg_match('#^/api/teachers/(\d+)/status$#', $route, $m) && $method === 'GET
 if (preg_match('#^/api/teachers/(\d+)/ticket$#', $route, $m) && $method === 'POST') {
     $id = (int) $m[1];
     if (!rateLimit('ticket_' . $id, 8, 60)) badRequest('Troppi ticket: riprova tra un minuto', 429);
-    $body = requireJson();
-    $token = trim((string) ($body['ctok'] ?? ($_COOKIE['ctok'] ?? '')));
-    if ($token === '') $token = bin2hex(random_bytes(16));
+    requireJson();
+    // Il token arriva solo dal cookie HttpOnly, mai dal body della richiesta.
+    $token = (string) ($_COOKIE['ctok'] ?? '');
+    if (!preg_match('/^[a-f0-9]{32}$/', $token)) $token = bin2hex(random_bytes(16));
     try {
         $result = runTx(function ($pdo) use ($id, $token) {
             $teacher = $pdo->prepare('SELECT active,colloqui_open FROM teachers WHERE id=?');
@@ -232,7 +234,7 @@ if ($method === 'POST' && $route === '/api/admin/teachers') {
     $body = requireJson();
     $name = trim((string) ($body['name'] ?? '')); $room = trim((string) ($body['room'] ?? ''));
     $password = trim((string) ($body['password'] ?? ''));
-    if ($name === '' || $password === '') badRequest('Nome e password richiesti');
+    if ($name === '' || strlen($password) < 6) badRequest('Nome richiesto e password di almeno 6 caratteri');
     $status = in_array($body['status'] ?? '', ['presente','assente','torna_subito'], true) ? $body['status'] : 'presente';
     $st = $pdo->prepare('INSERT INTO teachers(name,room,pin,status,colloqui_open) VALUES(?,?,?,?,1)');
     $st->execute([$name, $room, hashSecret($password), $status]);
@@ -248,7 +250,11 @@ if (preg_match('#^/api/admin/teachers/(\d+)$#', $route, $m) && $method === 'PUT'
     if (array_key_exists('active', $body)) { $fields[] = 'active=?'; $values[] = !empty($body['active']) ? 1 : 0; }
     if (array_key_exists('colloqui_open', $body)) { $fields[] = 'colloqui_open=?'; $values[] = !empty($body['colloqui_open']) ? 1 : 0; }
     if (isset($body['status']) && in_array($body['status'], ['presente','assente','torna_subito'], true)) { $fields[] = 'status=?'; $values[] = $body['status']; }
-    if (!empty($body['password'])) { $fields[] = 'pin=?'; $values[] = hashSecret(trim((string) $body['password'])); }
+    if (!empty($body['password'])) {
+        $newPw = trim((string) $body['password']);
+        if (strlen($newPw) < 6) badRequest('La password deve avere almeno 6 caratteri');
+        $fields[] = 'pin=?'; $values[] = hashSecret($newPw);
+    }
     if ($fields) { $values[] = $id; $pdo->prepare('UPDATE teachers SET ' . implode(',', $fields) . ' WHERE id=?')->execute($values); }
     jsonResponse(['ok' => true]);
 }
@@ -292,6 +298,7 @@ if ($method === 'POST' && $route === '/api/admin/change-pin') {
     $new = trim((string) ($body['newPin'] ?? ''));
     if (strlen($new) < 4) badRequest('Il nuovo PIN deve avere almeno 4 caratteri');
     settingSet('admin_pin', hashSecret($new));
+    settingSet('admin_pin_changed', '1');
     session_regenerate_id(true);
     jsonResponse(['ok' => true]);
 }

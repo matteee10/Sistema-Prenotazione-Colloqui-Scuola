@@ -104,4 +104,15 @@ if (mt_rand(1, 300) === 1) {
 }
 
 // PIN admin iniziale solo al primo avvio.
-if (!settingGet('admin_pin')) settingSet('admin_pin', hashSecret(getenv('ADMIN_PIN') ?: '1234'));
+if (!settingGet('admin_pin')) {
+    $initialPin = (string) (getenv('ADMIN_PIN') ?: '1234');
+    settingSet('admin_pin', hashSecret($initialPin));
+    if ($initialPin !== '1234') settingSet('admin_pin_changed', '1');
+}
+
+// Modalità pubblica: non partire mai con gate disattivato o PIN di default.
+if (PUBLIC_MODE && (ADMIN_KEY === '' || settingGet('admin_pin_changed', '0') !== '1')) {
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Configurazione di sicurezza incompleta: imposta ADMIN_KEY e cambia il PIN amministratore.');
+}

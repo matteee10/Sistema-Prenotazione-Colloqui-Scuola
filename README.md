@@ -118,6 +118,7 @@ Apri nel browser:
 | `ADMIN_KEY` | *(vuoto)* | Chiave che protegge `/admin` e `/api/admin/*` (obbligatoria online). |
 | `DB_PATH` | `data/colloqui.db` | Percorso del database SQLite. |
 | `TRUST_PROXY` | `0` | Imposta `1` solo se usi HTTPS dietro un proxy/tunnel (es. Cloudflare Tunnel). |
+| `PUBLIC_MODE` | `0` | Se `1`, blocca l'avvio (503) finché `ADMIN_KEY` non è impostata e il PIN non è stato cambiato. |
 
 Esempio Apache:
 
@@ -205,7 +206,8 @@ Sistema-Prenotazione-Colloqui-Scuola/
 - **Rate limit:** login e presa turno sono limitati per sessione/IP logica.
 - **Idempotenza:** il ticket usa `ctok` per evitare duplicati accidentali.
 - **Area admin:** può essere nascosta con `ADMIN_KEY`; dopo il logout serve di nuovo `/admin?k=CHIAVE`.
-- **Difese per sito pubblico:** verifica `Origin`, richiesta JSON, confronto a tempo costante per la chiave, rigenerazione dell'ID sessione al login, rate limit condiviso per IP (solo hash giornaliero), cookie `Secure`/`HttpOnly`/`SameSite=Lax`, header CSP/HSTS/X-Frame-Options, `ServerTokens Prod`, `TraceEnable Off`, `expose_php off`, blocco di file nascosti e `.db`.
+- **Difese per sito pubblico:** verifica `Origin`, richiesta JSON, confronto a tempo costante e rate limit per la chiave admin, rigenerazione dell'ID sessione a login/logout, `PUBLIC_MODE` fail-closed, rate limit condiviso per IP (solo hash giornaliero), cookie `Secure`/`HttpOnly`/`SameSite=Lax`, header CSP/HSTS/X-Frame-Options, `ServerTokens Prod`, `TraceEnable Off`, `expose_php off`, blocco di file nascosti e `.db`.
+- **Nessun IP nei log:** Apache non scrive l'access log con gli indirizzi delle famiglie.
 
 ---
 

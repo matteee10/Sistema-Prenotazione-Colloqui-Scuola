@@ -34,6 +34,10 @@ TraceEnable Off
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "no-referrer"
+
+    # Nessun log degli IP delle famiglie (privacy by design).
+    CustomLog /dev/null combined
+    LogLevel warn
 </VirtualHost>
 APACHE
 
