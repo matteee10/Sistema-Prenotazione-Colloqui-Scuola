@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='44' font-size='38' font-family='sans-serif' font-weight='800' fill='white' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
   <title>Colloqui Scuola-Famiglia - Prenota turno</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -17,6 +18,7 @@
         </div>
       </div>
       <nav class="topbar-nav">
+        <a href="/" class="is-active">Famiglie</a>
         <a href="/docente">Area docente</a>
         <a href="/admin">Amministrazione</a>
       </nav>
@@ -25,8 +27,14 @@
 
   <main class="page page-narrow">
     <div class="hero">
+      <span class="hero-kicker">Colloqui scuola-famiglia</span>
       <h2>Prendi il tuo turno</h2>
       <p>Scegli il docente, prendi un numero e segui l'avanzamento in tempo reale dal tuo telefono. Nessuna app da installare.</p>
+      <div class="stepper">
+        <div class="step"><span class="step-num">1</span> Scegli il docente</div>
+        <div class="step"><span class="step-num">2</span> Prendi il numero</div>
+        <div class="step"><span class="step-num">3</span> Segui la coda</div>
+      </div>
     </div>
 
     <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
@@ -45,17 +53,23 @@
       <p class="help" style="margin-top:14px;">Se un singolo docente è ancora disponibile, potrebbe apparire nella lista qui sotto.</p>
     </section>
 
-    <section class="card" id="selectCard">
+    <section class="card card-accent" id="selectCard">
       <div class="card-header">
-        <div>
-          <h3>1. Seleziona il docente</h3>
-          <p>Inquadra il QR code fuori dall'aula oppure scegli dalla lista.</p>
+        <div class="card-title">
+          <span class="step-badge">1</span>
+          <div>
+            <h3>Seleziona il docente</h3>
+            <p>Inquadra il QR code fuori dall'aula oppure scegli dalla lista.</p>
+          </div>
         </div>
       </div>
 
       <div class="field">
         <label for="teacherFilter">Cerca docente o aula</label>
-        <input type="text" id="teacherFilter" placeholder="Es. Rossi, Aula 12..." autocomplete="off">
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">⌕</span>
+          <input type="text" id="teacherFilter" placeholder="Es. Rossi, Aula 12..." autocomplete="off">
+        </div>
       </div>
 
       <div class="field">
@@ -96,14 +110,17 @@
       <p class="help" style="margin-top:14px;">Nota: se lasci questa pagina puoi riaprirla dallo stesso telefono per continuare a vedere il tuo turno (finché non chiudi la scheda o cancelli i dati del browser).</p>
     </section>
 
-    <section class="card" id="myTicketCard" style="display:none">
+    <section class="card card-warn" id="myTicketCard" style="display:none">
       <div class="card-header">
-        <div>
-          <h3>2. Il tuo turno</h3>
-          <p id="myTicketTeacher">Docente</p>
-          <div id="myTeacherStatus" style="margin-top:6px;"></div>
+        <div class="card-title">
+          <span class="step-badge amber">2</span>
+          <div>
+            <h3>Il tuo turno</h3>
+            <p id="myTicketTeacher">Docente</p>
+            <div id="myTeacherStatus" style="margin-top:6px;"></div>
+          </div>
         </div>
-        <span class="pill pill-green" id="liveBadge">Aggiornamento in tempo reale</span>
+        <span class="pill pill-green" id="liveBadge"><span class="live-dot"></span>Aggiornamento in tempo reale</span>
       </div>
 
       <div class="notice notice-warn" id="almostNotice" role="status" aria-live="polite" style="display:none;"></div>
@@ -113,6 +130,7 @@
         <div class="ticket-label">Il tuo numero</div>
         <div class="ticket-number" id="myNumber">—</div>
         <div class="ticket-meta" id="myPosition">Calcolo posizione...</div>
+        <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="myProgress"></div></div>
         <div class="ticket-hint" id="myHint">Tieni questa pagina aperta. Ti basterà guardare il numero "Ora sta parlando".</div>
       </div>
 
@@ -311,6 +329,10 @@
       showRecallIfMine(status);
     }
 
+    function setProgress(pct) {
+      $('myProgress').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    }
+
     function renderMyTicket(status) {
       if (!currentTicket || !status) return;
       $('myNumber').textContent = fmtNum(currentTicket.number);
@@ -332,8 +354,9 @@
         $('myAhead').textContent = '0';
         $('myPosition').textContent = 'È il tuo turno! Vai dal docente.';
         $('myState').textContent = 'TOCCA A TE';
-        $('myState').style.color = '#1f6a5a';
+        $('myState').style.color = '#0f766e';
         $('myStateSub').textContent = 'presentati ora';
+        setProgress(100);
         $('myHint').textContent = 'Il docente ha chiamato il tuo numero. Se non sei presente, potrebbe passare al successivo.';
         $('cancelTicketBtn').disabled = true;
         return;
@@ -345,6 +368,7 @@
         $('myState').textContent = 'Concluso';
         $('myState').style.color = '#64748b';
         $('myStateSub').textContent = 'numero passato';
+        setProgress(100);
         $('myHint').textContent = 'Se hai ancora bisogno, puoi prendere un nuovo numero.';
         $('cancelTicketBtn').disabled = true;
         return;
@@ -362,9 +386,23 @@
       // Use /ticket/:id endpoint for accuracy.
       API.get(`/api/teachers/${selectedTeacherId}/ticket/${currentTicket.id}`)
         .then(data => {
+          // Un turno già chiuso o rinunciato non può tornare "in attesa".
+          if (data.ticket && ['done', 'cancelled', 'skipped'].includes(data.ticket.status)) {
+            $('myAhead').textContent = '—';
+            $('myPosition').textContent = 'Questo turno è concluso.';
+            $('myState').textContent = 'Concluso';
+            $('myState').style.color = '#64748b';
+            $('myStateSub').textContent = 'turno terminato';
+            $('myHint').textContent = 'Se hai ancora bisogno, puoi prendere un nuovo numero.';
+            $('almostNotice').style.display = 'none';
+            $('cancelTicketBtn').disabled = true;
+            setProgress(100);
+            return;
+          }
           const ahead = Number(data.ahead || 0);
           lastAhead = ahead;
           $('myAhead').textContent = String(ahead);
+          setProgress(ahead === 0 ? 90 : Math.max(8, 85 - ahead * 12));
           if (ahead === 0) {
             $('myPosition').textContent = 'Sei il prossimo. Preparati ad entrare.';
             const almost = $('almostNotice');

@@ -53,9 +53,24 @@ Quando i colloqui sono terminati, la home mostra:
 
 ---
 
-## Avvio rapido
+## Avvio rapido (test locale con PHP)
 
-Sul Raspberry Pi:
+Serve PHP 8.2+ con l'estensione `pdo_sqlite`:
+
+```bash
+sudo apt install php-sqlite3
+cd /percorso/Sistema-Prenotazione-Colloqui-Scuola
+ADMIN_KEY="chiave-segreta" php -S localhost:8000 -t public router.php
+```
+
+Poi apri `http://localhost:8000/`, `/docente` e `/admin?k=chiave-segreta`.
+`router.php` (nella radice del progetto) abilita gli URL puliti anche senza Apache.
+
+---
+
+## Installazione su Raspberry Pi 5
+
+Installazione rapida:
 
 ```bash
 git clone https://github.com/matteee10/Sistema-Prenotazione-Colloqui-Scuola.git
@@ -63,17 +78,7 @@ cd Sistema-Prenotazione-Colloqui-Scuola
 sudo bash install-apache.sh
 ```
 
-Apri nel browser:
-
-- **Famiglie:** `http://IP_DEL_RASPBERRY/`
-- **Docenti:** `http://IP_DEL_RASPBERRY/docente`
-- **Amministrazione:** `http://IP_DEL_RASPBERRY/admin`
-
-> **PIN amministratore iniziale:** `1234`. Cambialo subito da `/admin`.
-
----
-
-## Installazione su Raspberry Pi 5
+Oppure manualmente:
 
 1. Installa Apache, PHP e SQLite:
 

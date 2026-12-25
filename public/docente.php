@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='44' font-size='38' font-family='sans-serif' font-weight='800' fill='white' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
   <title>Area docente - Colloqui</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -17,7 +18,8 @@
         </div>
       </div>
       <nav class="topbar-nav">
-        <a href="/">Pagina famiglie</a>
+        <a href="/">Famiglie</a>
+        <a href="/docente" class="is-active">Area docente</a>
         <a href="/admin">Amministrazione</a>
       </nav>
     </div>
@@ -25,18 +27,22 @@
 
   <main class="page page-narrow">
     <div class="hero">
+      <span class="hero-kicker">Area riservata ai docenti</span>
       <h2>Gestione coda</h2>
-      <p>Accedi con il tuo PIN per chiamare il numero successivo e gestire la fila.</p>
+      <p>Accedi con la tua password per chiamare il numero successivo e gestire la fila.</p>
     </div>
 
     <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
 
     <!-- LOGIN -->
-    <section class="card login-wrap" id="loginCard">
+    <section class="card card-accent login-wrap" id="loginCard">
       <div class="card-header">
-        <div>
-          <h3>Accesso docente</h3>
-          <p>Seleziona il tuo nome e inserisci la password.</p>
+        <div class="card-title">
+          <span class="step-badge">●</span>
+          <div>
+            <h3>Accesso docente</h3>
+            <p>Seleziona il tuo nome e inserisci la password.</p>
+          </div>
         </div>
       </div>
       <div class="field">
@@ -47,7 +53,10 @@
       </div>
       <div class="field">
         <label for="loginPin">Password</label>
-        <input type="password" id="loginPin" autocomplete="current-password" placeholder="Password docente">
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">✦</span>
+          <input type="password" id="loginPin" autocomplete="current-password" placeholder="Password docente">
+        </div>
       </div>
       <button class="btn btn-primary btn-block" id="loginBtn">Entra</button>
       <p class="help" style="margin-top:14px;">La password viene fornita dall'amministratore. Se l'hai dimenticata, chiedi all'admin di reimpostarla.</p>
@@ -55,25 +64,28 @@
 
     <!-- DASHBOARD -->
     <section id="dashboard" style="display:none">
-      <div class="card">
+      <div class="card card-accent">
         <div class="card-header">
-          <div>
-            <h3 id="teacherName">Docente</h3>
-            <p id="teacherRoom" class="muted"> </p>
-            <div id="teacherStatusPill" style="margin-top:8px;"></div>
+          <div class="teacher-identity">
+            <div class="avatar avatar-lg" id="teacherAvatar" aria-hidden="true">D</div>
+            <div>
+              <h3 id="teacherName">Docente</h3>
+              <p id="teacherRoom" class="muted"> </p>
+              <div id="teacherStatusPill" style="margin-top:8px;"></div>
+            </div>
           </div>
           <div class="btn-row">
-            <span class="pill pill-green" id="liveBadge">In tempo reale</span>
+            <span class="pill pill-green" id="liveBadge"><span class="live-dot"></span>In tempo reale</span>
             <button class="btn btn-ghost btn-sm" id="logoutBtn">Esci</button>
           </div>
         </div>
 
         <div class="notice notice-info" style="display:block; margin-bottom:18px;">
           <strong>Stato visibile alle famiglie:</strong>
-          <div class="btn-row" style="margin-top:10px;">
-            <button class="btn btn-secondary btn-sm" data-status="presente">Presente</button>
-            <button class="btn btn-secondary btn-sm" data-status="assente">Assente</button>
-            <button class="btn btn-secondary btn-sm" data-status="torna_subito">Torna subito</button>
+          <div class="segmented" style="margin-top:10px;">
+            <button class="btn btn-sm" data-status="presente">Presente</button>
+            <button class="btn btn-sm" data-status="assente">Assente</button>
+            <button class="btn btn-sm" data-status="torna_subito">Torna subito</button>
           </div>
           <div class="small muted" style="margin-top:8px;">Le famiglie vedranno questo stato sulla pagina pubblica.</div>
         </div>
@@ -106,7 +118,7 @@
         </div>
         <div class="btn-row" style="margin-top:12px;">
           <button class="btn btn-danger" id="endColloquiBtn" style="flex:1;">Termina i miei colloqui</button>
-          <button class="btn btn-secondary" id="reopenColloquiBtn" style="flex:1;">Riapr i miei colloqui</button>
+          <button class="btn btn-secondary" id="reopenColloquiBtn" style="flex:1;">Riapri i miei colloqui</button>
         </div>
         <p class="help" style="margin-top:12px;">"Chiama prossimo" chiude il turno attuale e chiama il numero successivo. Usa "Salta attuale" se la persona non si è presentata.</p>
       </div>
@@ -227,6 +239,12 @@
       $('teacherName').textContent = t.name;
       $('teacherRoom').textContent = t.room ? `Aula/locale: ${t.room}` : 'Nessuna aula indicata';
       $('teacherStatusPill').innerHTML = statusPill(t.status || 'presente');
+      const initials = t.name.replace(/^(prof\.?|prof\.ssa|sig\.?|sig\.ra|dott\.?|dott\.ssa)\s*/i, '')
+        .trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+      $('teacherAvatar').textContent = initials || 'D';
+      document.querySelectorAll('[data-status]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.status === (t.status || 'presente'));
+      });
 
       const current = q.current;
       $('curNumber').textContent = current ? fmtNum(current.number) : '—';

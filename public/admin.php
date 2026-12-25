@@ -9,6 +9,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='44' font-size='38' font-family='sans-serif' font-weight='800' fill='white' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
   <title>Amministrazione - Colloqui</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -23,14 +24,16 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </div>
       </div>
       <nav class="topbar-nav">
-        <a href="/">Pagina famiglie</a>
+        <a href="/">Famiglie</a>
         <a href="/docente">Area docente</a>
+        <a href="/admin" class="is-active">Amministrazione</a>
       </nav>
     </div>
   </header>
 
   <main class="page">
     <div class="hero no-print">
+      <span class="hero-kicker">Pannello di controllo</span>
       <h2>Amministrazione</h2>
       <p>Configura i docenti, genera i QR code da stampare e azzera le code a fine serata.</p>
     </div>
@@ -38,16 +41,22 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     <div id="notice" class="notice no-print" style="display:none"></div>
 
     <!-- LOGIN -->
-    <section class="card login-wrap no-print" id="loginCard">
+    <section class="card card-accent login-wrap no-print" id="loginCard">
       <div class="card-header">
-        <div>
-          <h3>Accesso amministratore</h3>
-          <p>Inserisci il PIN admin per gestire il sistema.</p>
+        <div class="card-title">
+          <span class="step-badge">★</span>
+          <div>
+            <h3>Accesso amministratore</h3>
+            <p>Inserisci il PIN admin per gestire il sistema.</p>
+          </div>
         </div>
       </div>
       <div class="field">
         <label for="adminPin">PIN amministratore</label>
-        <input type="password" id="adminPin" inputmode="numeric" autocomplete="current-password" placeholder="PIN admin">
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">✦</span>
+          <input type="password" id="adminPin" inputmode="numeric" autocomplete="current-password" placeholder="PIN admin">
+        </div>
         <div class="help">PIN iniziale predefinito: <span class="mono">1234</span> (cambialo dopo il primo accesso). Se l'area admin è protetta da chiave, apri questa pagina con il link riservato fornito alla scuola.</div>
       </div>
       <button class="btn btn-primary btn-block" id="loginBtn">Entra</button>
@@ -56,11 +65,14 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     <!-- DASHBOARD -->
     <div id="dashboard" style="display:none">
 
-      <div class="card no-print">
+      <div class="card card-accent no-print">
         <div class="card-header">
-          <div>
-            <h3>Stato sistema</h3>
-            <p id="networkInfo">Rilevamento indirizzo di rete...</p>
+          <div class="card-title">
+            <span class="step-badge">◈</span>
+            <div>
+              <h3>Stato sistema</h3>
+              <p id="networkInfo">Rilevamento indirizzo di rete...</p>
+            </div>
           </div>
           <div class="btn-row">
             <button class="btn btn-secondary btn-sm" id="refreshBtn">Aggiorna</button>
@@ -86,27 +98,39 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </div>
       </div>
 
-      <div class="card no-print">
+      <div class="card card-accent no-print">
         <div class="card-header">
-          <div>
-            <h3>Aggiungi docente</h3>
-            <p>Crea un docente con un PIN che userà per chiamare i numeri.</p>
+          <div class="card-title">
+            <span class="step-badge">+</span>
+            <div>
+              <h3>Aggiungi docente</h3>
+              <p>Crea un docente con una password che userà per chiamare i numeri.</p>
+            </div>
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
             <label for="newName">Nome docente *</label>
-            <input type="text" id="newName" placeholder="Es. Prof. Rossi">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">◉</span>
+              <input type="text" id="newName" placeholder="Es. Prof. Rossi">
+            </div>
           </div>
           <div class="field">
             <label for="newRoom">Aula / locale</label>
-            <input type="text" id="newRoom" placeholder="Es. Aula 12">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">⌖</span>
+              <input type="text" id="newRoom" placeholder="Es. Aula 12">
+            </div>
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
             <label for="newPassword">Password docente *</label>
-            <input type="text" id="newPassword" placeholder="Es. Rossi2026!" autocomplete="off">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">✦</span>
+              <input type="text" id="newPassword" placeholder="Es. Rossi2026!" autocomplete="off">
+            </div>
             <div class="help">Minimo 6 caratteri, con lettere e almeno un numero o simbolo. Il docente la userà per entrare in /docente.</div>
           </div>
           <div class="field">
@@ -144,7 +168,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
               </tr>
             </thead>
             <tbody id="teachersBody">
-              <tr><td colspan="5" class="muted">Caricamento...</td></tr>
+              <tr><td colspan="7" class="muted">Caricamento...</td></tr>
             </tbody>
           </table>
         </div>
@@ -182,11 +206,14 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </div>
       </div>
 
-      <div class="card no-print">
+      <div class="card card-danger no-print">
         <div class="card-header">
-          <div>
-            <h3>Operazioni di fine colloqui</h3>
-            <p>Azzeramento e sicurezza.</p>
+          <div class="card-title">
+            <span class="step-badge amber">!</span>
+            <div>
+              <h3>Operazioni di fine colloqui</h3>
+              <p>Azzeramento, sicurezza e impostazioni.</p>
+            </div>
           </div>
         </div>
         <div class="btn-row" style="margin-bottom:20px;">
@@ -317,12 +344,15 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     function renderTeachers() {
       const tbody = $('teachersBody');
       if (teachers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="muted">Nessun docente. Aggiungine uno qui sopra.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="muted">Nessun docente. Aggiungine uno qui sopra.</td></tr>';
         return;
       }
-      tbody.innerHTML = teachers.map(t => `
+      tbody.innerHTML = teachers.map(t => {
+        const initials = escapeHtml(t.name.replace(/^(prof\.?|prof\.ssa|sig\.?|sig\.ra|dott\.?|dott\.ssa)\s*/i, '')
+          .trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'D');
+        return `
         <tr>
-          <td><strong>${escapeHtml(t.name)}</strong></td>
+          <td><div class="cell-teacher"><span class="avatar" aria-hidden="true">${initials}</span><strong>${escapeHtml(t.name)}</strong></div></td>
           <td>${escapeHtml(t.room || '—')}</td>
           <td><span class="pill pill-gray">Impostata</span></td>
           <td>${t.active ? '<span class="pill pill-green">Attivo</span>' : '<span class="pill pill-gray">Disattivo</span>'}</td>
@@ -338,7 +368,8 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function validPassword(pw) {

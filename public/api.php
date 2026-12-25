@@ -1,5 +1,5 @@
 <?php
-// Unico router API:处处 difesa + contratto dati identico al frontend.
+// Unico router API: difese centralizzate e contratto dati del frontend.
 require_once __DIR__ . '/../php/auth.php';
 
 checkOrigin();
@@ -75,7 +75,14 @@ if ($method === 'GET' && $route === '/api/settings') {
     jsonResponse(['colloquiAperti' => $open, 'colloquiOpen' => $open]);
 }
 if ($method === 'GET' && $route === '/api/session') {
-    jsonResponse(['admin' => !empty($_SESSION['admin']), 'teacher' => teacherSession()]);
+    if (!empty($_SESSION['admin'])) {
+        jsonResponse(['authenticated' => true, 'role' => 'admin', 'admin' => true, 'teacher' => null]);
+    }
+    $teacher = teacherSession();
+    if ($teacher) {
+        jsonResponse(['authenticated' => true, 'role' => 'teacher', 'teacherId' => (int) $teacher['id'], 'admin' => false, 'teacher' => $teacher]);
+    }
+    jsonResponse(['authenticated' => false, 'role' => null, 'admin' => false, 'teacher' => null]);
 }
 if ($method === 'POST' && $route === '/api/logout') {
     $_SESSION = [];
@@ -84,6 +91,8 @@ if ($method === 'POST' && $route === '/api/logout') {
 }
 if ($method === 'GET' && $route === '/api/teachers') {
     $rows = $pdo->query('SELECT id,name,room,active,status,colloqui_open FROM teachers WHERE active=1 ORDER BY name COLLATE NOCASE')->fetchAll();
+    foreach ($rows as &$r) $r['colloquiOpen'] = (int) $r['colloqui_open'];
+    unset($r);
     jsonResponse(['teachers' => $rows]);
 }
 
@@ -227,7 +236,10 @@ if ($method === 'POST' && $route === '/api/admin/login') {
 requireAdmin();
 
 if ($method === 'GET' && $route === '/api/admin/teachers') {
-    jsonResponse(['teachers' => $pdo->query('SELECT id,name,room,active,status,colloqui_open FROM teachers ORDER BY name COLLATE NOCASE')->fetchAll()]);
+    $rows = $pdo->query('SELECT id,name,room,active,status,colloqui_open FROM teachers ORDER BY name COLLATE NOCASE')->fetchAll();
+    foreach ($rows as &$r) $r['colloquiOpen'] = (int) $r['colloqui_open'];
+    unset($r);
+    jsonResponse(['teachers' => $rows]);
 }
 
 if ($method === 'POST' && $route === '/api/admin/teachers') {
