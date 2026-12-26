@@ -15,6 +15,7 @@ $pdo->exec('PRAGMA foreign_keys = ON');
 $pdo->exec("CREATE TABLE IF NOT EXISTS teachers (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  name TEXT NOT NULL,
+ subject TEXT NOT NULL DEFAULT '',
  room TEXT NOT NULL DEFAULT '',
  pin TEXT NOT NULL,
  active INTEGER NOT NULL DEFAULT 1,
@@ -41,6 +42,12 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_status ON tickets(teacher_id,status,number);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_number ON tickets(teacher_id,number);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_client ON tickets(teacher_id,client_token,status);");
+
+// Migrazione per database già esistenti: aggiunge la materia ai docenti.
+$cols = $pdo->query('PRAGMA table_info(teachers)')->fetchAll(PDO::FETCH_COLUMN, 1);
+if (!in_array('subject', $cols, true)) {
+    $pdo->exec("ALTER TABLE teachers ADD COLUMN subject TEXT NOT NULL DEFAULT ''");
+}
 
 // Transazione atomica per numerazione e cambi di coda.
 function runTx(callable $fn) {
@@ -98,10 +105,27 @@ function rateLimit(string $key, int $limit, int $seconds): bool {
     });
 }
 
+// Azzera i tentativi errati dopo un accesso riuscito (i login validi non consumano il budget).
+function rateLimitReset(string $key): void {
+    global $pdo;
+    $pdo->prepare('DELETE FROM rate_limits WHERE key=?')->execute([$key . ':' . clientKey()]);
+}
+
 // Pulizia periodica della tabella rate limit (una volta ogni ~10 minuti).
 if (mt_rand(1, 300) === 1) {
     $pdo->prepare('DELETE FROM rate_limits WHERE window_start < ?')->execute([time() - 3600]);
 }
 
 // PIN admin iniziale solo al primo avvio.
-if (!settingGet('admin_pin')) settingSet('admin_pin', hashSecret(getenv('ADMIN_PIN') ?: '1234'));
+if (!settingGet('admin_pin')) {
+    $initialPin = (string) (getenv('ADMIN_PIN') ?: '1234');
+    settingSet('admin_pin', hashSecret($initialPin));
+    if ($initialPin !== '1234') settingSet('admin_pin_changed', '1');
+}
+
+// Modalità pubblica: non partire mai con gate disattivato o PIN di default.
+if (PUBLIC_MODE && (ADMIN_KEY === '' || settingGet('admin_pin_changed', '0') !== '1')) {
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Configurazione di sicurezza incompleta: imposta ADMIN_KEY e cambia il PIN amministratore.');
+}

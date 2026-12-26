@@ -25,5 +25,8 @@ function unlockAdminGate(string $key): bool {
 function adminGateValid(): bool {
     if (ADMIN_KEY === '') return true;
     if (!empty($_SESSION['admin_gate'])) return true;
-    return isset($_GET['k']) && unlockAdminGate((string) $_GET['k']);
+    if (!isset($_GET['k'])) return false;
+    // Limita i tentativi di indovinare la chiave: risposta identica (404).
+    if (!rateLimit('admin_gate', 10, 300)) return false;
+    return unlockAdminGate((string) $_GET['k']);
 }

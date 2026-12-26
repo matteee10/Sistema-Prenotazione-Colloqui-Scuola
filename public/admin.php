@@ -1,14 +1,21 @@
 <?php
+// Accesso riservato: senza sessione admin si viene indirizzati al login dedicato.
 require_once __DIR__ . '/../php/auth.php';
-// Gate segreto opzionale: ?k=CHIAVE lo salva in sessione.
-// Verifica la chiave con confronto a tempo costante; qualsiasi altro valore => 404.
-if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagina non trovata'); }
+header('Cache-Control: no-store, no-cache, must-revalidate');
+// Gate segreto opzionale: ?k=CHIAVE lo salva in sessione (confronto a tempo costante).
+if (!adminGateValid()) {
+    // Online l'area resta nascosta; in rete locale la chiave si chiede nel login.
+    if (PUBLIC_MODE) { http_response_code(404); exit('Pagina non trovata'); }
+    header('Location: /login_admin'); exit;
+}
+if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
 ?>
 <!doctype html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" href="/favicon.png">
   <title>Amministrazione - Colloqui</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -16,51 +23,45 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
   <header class="topbar no-print">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">C</div>
+        <div class="brand-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
         <div>
           <h1>Colloqui scuola-famiglia</h1>
-          <p>Amministrazione</p>
+          <p>ITT Fermi · Amministrazione</p>
         </div>
       </div>
       <nav class="topbar-nav">
-        <a href="/">Pagina famiglie</a>
-        <a href="/docente">Area docente</a>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Modalità scura">🌙</button>
+        <a href="/">Famiglie</a>
+        <a href="/login_docente">Area docente</a>
+        <a href="/login_admin" class="is-active">Amministrazione</a>
+        <a href="/tv">Schermo TV</a>
       </nav>
     </div>
   </header>
 
   <main class="page">
     <div class="hero no-print">
-      <h2>Amministrazione</h2>
-      <p>Configura i docenti, genera i QR code da stampare e azzera le code a fine serata.</p>
+      <div class="hero-copy">
+        <div class="hero-school"><img src="/logo.png" alt="Logo ITT Fermi"><span>ITT Fermi · Colloqui scuola-famiglia</span></div>
+        <h2>Amministrazione</h2>
+        <p>Configura i docenti e le materie, genera i QR code da stampare e azzera le code a fine serata.</p>
+      </div>
+      <img class="hero-logo-watermark" src="/logo.png" alt="" aria-hidden="true">
     </div>
 
-    <div id="notice" class="notice no-print" style="display:none"></div>
+    <div class="no-print"><div id="notice" class="notice" style="display:none"></div></div>
 
-    <!-- LOGIN -->
-    <section class="card login-wrap no-print" id="loginCard">
-      <div class="card-header">
-        <div>
-          <h3>Accesso amministratore</h3>
-          <p>Inserisci il PIN admin per gestire il sistema.</p>
-        </div>
-      </div>
-      <div class="field">
-        <label for="adminPin">PIN amministratore</label>
-        <input type="password" id="adminPin" inputmode="numeric" autocomplete="current-password" placeholder="PIN admin">
-        <div class="help">PIN iniziale predefinito: <span class="mono">1234</span> (cambialo dopo il primo accesso). Se l'area admin è protetta da chiave, apri questa pagina con il link riservato fornito alla scuola.</div>
-      </div>
-      <button class="btn btn-primary btn-block" id="loginBtn">Entra</button>
-    </section>
+    <!-- DASHBOARD (accesso verificato dal server) -->
+    <div id="dashboard">
 
-    <!-- DASHBOARD -->
-    <div id="dashboard" style="display:none">
-
-      <div class="card no-print">
+      <div class="card card-accent no-print">
         <div class="card-header">
-          <div>
-            <h3>Stato sistema</h3>
-            <p id="networkInfo">Rilevamento indirizzo di rete...</p>
+          <div class="card-title">
+            <span class="step-badge">◈</span>
+            <div>
+              <h3>Stato sistema</h3>
+              <p id="networkInfo">Rilevamento indirizzo di rete...</p>
+            </div>
           </div>
           <div class="btn-row">
             <button class="btn btn-secondary btn-sm" id="refreshBtn">Aggiorna</button>
@@ -86,28 +87,39 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </div>
       </div>
 
-      <div class="card no-print">
+      <div class="card card-accent no-print">
         <div class="card-header">
-          <div>
-            <h3>Aggiungi docente</h3>
-            <p>Crea un docente con un PIN che userà per chiamare i numeri.</p>
+          <div class="card-title">
+            <span class="step-badge">+</span>
+            <div>
+              <h3>Aggiungi docente</h3>
+              <p>Crea un docente con una password che userà per chiamare i numeri.</p>
+            </div>
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
             <label for="newName">Nome docente *</label>
-            <input type="text" id="newName" placeholder="Es. Prof. Rossi">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">◉</span>
+              <input type="text" id="newName" placeholder="Es. Prof. Rossi">
+            </div>
           </div>
           <div class="field">
-            <label for="newRoom">Aula / locale</label>
-            <input type="text" id="newRoom" placeholder="Es. Aula 12">
+            <label for="newSubject">Materia</label>
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">▤</span>
+              <input type="text" id="newSubject" placeholder="Es. Matematica (il docente può modificarla)" maxlength="120">
+            </div>
           </div>
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="newPassword">Password docente *</label>
-            <input type="text" id="newPassword" placeholder="Es. Rossi2026!" autocomplete="off">
-            <div class="help">Minimo 6 caratteri, con lettere e almeno un numero o simbolo. Il docente la userà per entrare in /docente.</div>
+            <label for="newRoom">Aula / locale</label>
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">⌖</span>
+              <input type="text" id="newRoom" placeholder="Es. Aula 12">
+            </div>
           </div>
           <div class="field">
             <label for="newStatus">Stato iniziale</label>
@@ -117,6 +129,14 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
               <option value="torna_subito">Torna subito</option>
             </select>
           </div>
+        </div>
+        <div class="field">
+          <label for="newPassword">Password docente *</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">✦</span>
+            <input type="text" id="newPassword" placeholder="Es. Rossi2026!" autocomplete="off">
+          </div>
+          <div class="help">Minimo 6 caratteri, con lettere e almeno un numero o simbolo. Il docente la userà per entrare in /login_docente.</div>
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" id="addTeacherBtn">Aggiungi docente</button>
@@ -135,6 +155,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
             <thead>
               <tr>
                 <th>Docente</th>
+                <th>Materia</th>
                 <th>Aula</th>
                 <th>Password</th>
                 <th>Stato coda</th>
@@ -144,7 +165,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
               </tr>
             </thead>
             <tbody id="teachersBody">
-              <tr><td colspan="5" class="muted">Caricamento...</td></tr>
+              <tr><td colspan="8" class="muted">Caricamento...</td></tr>
             </tbody>
           </table>
         </div>
@@ -172,8 +193,8 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
             <p class="small muted" style="margin-bottom:6px;">Suggerimento: stampa questo riquadro e scrivi a mano il nome dell'aula in grande. Le famiglie inquadrano il QR con la fotocamera e si apre la pagina per prendere il numero.</p>
             <div class="field no-print" style="margin-top:16px;">
               <label for="qrBaseUrl">Indirizzo base (modifica se necessario)</label>
-              <input type="text" id="qrBaseUrl" placeholder="http://192.168.1.50:3000">
-              <div class="help">Usa l'indirizzo IP del Raspberry Pi nella rete della scuola, così i telefoni dei genitori lo raggiungono.</div>
+              <input type="text" id="qrBaseUrl" placeholder="https://nome.duckdns.org">
+              <div class="help">Lascia vuoto per usare l'indirizzo pubblico HTTPS del sito, oppure inserisci l'IP del Raspberry se i genitori sono solo in rete locale.</div>
             </div>
             <div class="btn-row no-print">
               <button class="btn btn-secondary btn-sm" id="regenQrBtn">Rigenera QR con questo indirizzo</button>
@@ -182,11 +203,41 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </div>
       </div>
 
-      <div class="card no-print">
+      <div class="card card-accent no-print">
         <div class="card-header">
-          <div>
-            <h3>Operazioni di fine colloqui</h3>
-            <p>Azzeramento e sicurezza.</p>
+          <div class="card-title">
+            <span class="step-badge">▣</span>
+            <div>
+              <h3>Schermo TV all'ingresso</h3>
+              <p>Mostra il QR code a schermo intero: le famiglie inquadrano e arrivano sul sito.</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn-primary btn-sm" href="/tv" target="_blank" rel="noopener">Apri schermo TV</a>
+          </div>
+        </div>
+        <div class="field" style="max-width:520px; margin-bottom:0;">
+          <label for="publicUrlInput">Indirizzo pubblico del QR (opzionale)</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">↗</span>
+            <input type="text" id="publicUrlInput" placeholder="https://nome.duckdns.org">
+          </div>
+          <div class="help">Se vuoto, la pagina /tv usa l'indirizzo con cui è aperta. Impostalo se la TV è collegata in locale ma il QR deve portare al dominio pubblico HTTPS.</div>
+        </div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-secondary btn-sm" id="savePublicUrlBtn">Salva indirizzo pubblico</button>
+          <span class="small muted" id="publicUrlStatus"></span>
+        </div>
+      </div>
+
+      <div class="card card-danger no-print">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-badge amber">!</span>
+            <div>
+              <h3>Operazioni di fine colloqui</h3>
+              <p>Azzeramento, sicurezza e impostazioni.</p>
+            </div>
           </div>
         </div>
         <div class="btn-row" style="margin-bottom:20px;">
@@ -205,7 +256,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
           <span class="small muted">Scarica una copia pulita del database (utile prima della cancellazione finale).</span>
         </div>
         <div class="divider"></div>
-        <h4 style="margin:0 0 10px; color:#334155;">Auto reset programmato</h4>
+        <h4 style="margin:0 0 10px; color:var(--ink-soft);">Auto reset programmato</h4>
         <div class="grid-2">
           <div class="field">
             <label for="autoResetEnabled">Abilita azzeramento automatico</label>
@@ -225,7 +276,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
           <span class="small muted" id="autoResetStatus"></span>
         </div>
         <div class="divider"></div>
-        <h4 style="margin:0 0 10px; color:#334155;">Cambia PIN amministratore</h4>
+        <h4 style="margin:0 0 10px; color:var(--ink-soft);">Cambia PIN amministratore</h4>
         <div class="grid-2">
           <div class="field">
             <label for="curAdminPin">PIN attuale</label>
@@ -250,61 +301,55 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     let currentQrTeacher = null;
     let baseUrl = '';
 
-    async function login() {
-      clearNotice($('notice'));
-      const pin = $('adminPin').value;
-      if (!pin) { showNotice($('notice'), 'Inserisci il PIN admin.', 'warn'); return; }
-      setLoading($('loginBtn'), true, 'Accesso...');
-      try {
-        await API.post('/api/admin/login', { pin });
-        $('adminPin').value = '';
-        await showDashboard();
-      } catch (e) {
-        showNotice($('notice'), e.message, 'error');
-      } finally {
-        setLoading($('loginBtn'), false);
-      }
-    }
-
     async function logout() {
       try { await API.post('/api/logout', {}); } catch {}
-      $('dashboard').style.display = 'none';
-      $('loginCard').style.display = 'block';
+      location.href = '/login_admin';
     }
 
     async function showDashboard() {
-      $('loginCard').style.display = 'none';
-      $('dashboard').style.display = 'block';
       await Promise.all([loadTeachers(), loadStats(), loadInfo(), loadAutoResetConfig()]);
     }
 
     async function loadStats() {
       try {
         const data = await API.get('/api/admin/stats');
-        $('statTeachers').textContent = data.stats.activeTeachers;
-        $('statWaiting').textContent = data.stats.waiting;
-        $('statDone').textContent = data.stats.done;
+        $('statTeachers').textContent = data.activeTeachers;
+        $('statWaiting').textContent = data.waiting;
+        $('statDone').textContent = data.done;
       } catch (e) { /* ignore */ }
     }
 
-    async function loadInfo() {
+    async function loadPublicUrl() {
       try {
-        const info = await API.get('/api/info');
-        const urls = info.urls || [];
-        if (urls.length > 0) {
-          baseUrl = urls[0];
-          $('networkInfo').innerHTML = 'Apri da telefono sulla rete Wi‑Fi della scuola: <span class="mono">' + escapeHtml(urls[0]) + '</span>'
-            + (urls.length > 1 ? '<br><span class="small muted">Altri indirizzi: ' + urls.slice(1).map(u => escapeHtml(u)).join(', ') + '</span>' : '');
-          $('qrBaseUrl').value = baseUrl;
-        } else {
-          baseUrl = location.origin;
-          $('networkInfo').textContent = 'Indirizzo: ' + location.origin;
-          $('qrBaseUrl').value = baseUrl;
-        }
-      } catch {
-        baseUrl = location.origin;
-        $('qrBaseUrl').value = baseUrl;
+        const s = await API.get('/api/settings');
+        $('publicUrlInput').value = s.publicUrl || '';
+      } catch { /* ignora */ }
+    }
+
+    async function savePublicUrl() {
+      clearNotice($('notice'));
+      const url = $('publicUrlInput').value.trim();
+      setLoading($('savePublicUrlBtn'), true, 'Salvataggio...');
+      try {
+        await API.post('/api/admin/settings', { publicUrl: url });
+        $('publicUrlStatus').textContent = 'Salvato.';
+        showNotice($('notice'), 'Indirizzo pubblico aggiornato.', 'success');
+        await loadInfo();
+      } catch (e) {
+        showNotice($('notice'), e.message, 'error');
+      } finally {
+        setLoading($('savePublicUrlBtn'), false);
       }
+    }
+
+    async function loadInfo() {
+      await loadPublicUrl();
+      // Il QR usa l'indirizzo pubblico salvato, altrimenti quello con cui è aperta la pagina.
+      baseUrl = $('publicUrlInput').value.trim() || location.origin;
+      $('qrBaseUrl').value = baseUrl;
+      const soloQuestoPc = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseUrl);
+      $('networkInfo').innerHTML = 'Indirizzo usato nei QR: <span class="mono">' + escapeHtml(baseUrl) + '</span>'
+        + (soloQuestoPc ? '<br><span class="small muted">I telefoni non possono aprire questo indirizzo: salva più in basso l\'indirizzo IP del Raspberry.</span>' : '');
     }
 
     async function loadTeachers() {
@@ -317,12 +362,15 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     function renderTeachers() {
       const tbody = $('teachersBody');
       if (teachers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="muted">Nessun docente. Aggiungine uno qui sopra.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">Nessun docente. Aggiungine uno qui sopra.</td></tr>';
         return;
       }
-      tbody.innerHTML = teachers.map(t => `
+      tbody.innerHTML = teachers.map(t => {
+        const initials = escapeHtml(initialsOf(t.name));
+        return `
         <tr>
-          <td><strong>${escapeHtml(t.name)}</strong></td>
+          <td><div class="cell-teacher"><span class="avatar" aria-hidden="true">${initials}</span><strong>${escapeHtml(t.name)}</strong></div></td>
+          <td>${t.subject ? subjectBadge(t.subject) : '<span class="muted">Da indicare</span>'}</td>
           <td>${escapeHtml(t.room || '—')}</td>
           <td><span class="pill pill-gray">Impostata</span></td>
           <td>${t.active ? '<span class="pill pill-green">Attivo</span>' : '<span class="pill pill-gray">Disattivo</span>'}</td>
@@ -338,7 +386,8 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function validPassword(pw) {
@@ -348,6 +397,7 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     async function addTeacher() {
       clearNotice($('notice'));
       const name = $('newName').value.trim();
+      const subject = $('newSubject').value.trim();
       const room = $('newRoom').value.trim();
       const password = $('newPassword').value.trim();
       const status = $('newStatus').value;
@@ -355,8 +405,9 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
       if (!validPassword(password)) { showNotice($('notice'), 'La password deve avere almeno 6 caratteri e contenere lettere e almeno un numero o simbolo.', 'warn'); return; }
       setLoading($('addTeacherBtn'), true, 'Salvataggio...');
       try {
-        await API.post('/api/admin/teachers', { name, room, password, status });
+        await API.post('/api/admin/teachers', { name, subject, room, password, status });
         $('newName').value = '';
+        $('newSubject').value = '';
         $('newRoom').value = '';
         $('newPassword').value = '';
         $('newStatus').value = 'presente';
@@ -384,8 +435,10 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
       const printHeader = document.createElement('div');
       printHeader.className = 'print-header no-screen';
       printHeader.innerHTML = `
-        <div class="print-school">COLLIQUI SCUOLA-FAMIGLIA</div>
+        <div class="print-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
+        <div class="print-school">ITT FERMI · COLLOQUI SCUOLA-FAMIGLIA</div>
         <div class="print-teacher">${escapeHtml(teacher.name)}</div>
+        ${teacher.subject ? `<div class="print-subject">${escapeHtml(teacher.subject)}</div>` : ''}
         <div class="print-room">${teacher.room ? escapeHtml(teacher.room) : ''}</div>
       `;
       const printSteps = document.createElement('div');
@@ -398,14 +451,11 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
         </ol>
       `;
       $('qrCard').insertBefore(printHeader, $('qrCard').firstChild);
-      $('qrCode').appendChild(printSteps);
 
       try {
-        // qrcode-generator (loaded from local qrcode.min.js)
         const qr = qrcode(0, 'M');
         qr.addData(url);
         qr.make();
-        // Create an img for easy printing
         const imgTag = qr.createImgTag(6, 8);
         $('qrCode').innerHTML = imgTag;
         const img = $('qrCode').querySelector('img');
@@ -413,11 +463,14 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
           img.alt = `QR code per ${teacher.name}`;
           img.style.width = '220px';
           img.style.height = '220px';
+          img.style.display = 'block';
+          img.style.margin = '0 auto';
         }
       } catch (e) {
         $('qrCode').innerHTML = '<p class="notice notice-error">Errore nella generazione del QR.</p>';
         console.error(e);
       }
+      $('qrCode').appendChild(printSteps);
 
       $('qrCard').style.display = 'block';
       $('qrCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -426,11 +479,13 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     async function editTeacher(teacher) {
       const name = prompt('Nome docente:', teacher.name);
       if (name === null) return;
+      const subject = prompt('Materia (il docente può modificarla dalla sua pagina):', teacher.subject || '');
+      if (subject === null) return;
       const room = prompt('Aula/locale:', teacher.room || '');
       if (room === null) return;
       const password = prompt('Nuova password (lascia vuoto per non cambiarla). Min 6 caratteri, lettere + numero/simbolo:', '');
       if (password === null) return;
-      const payload = { name: name.trim(), room: room.trim() };
+      const payload = { name: name.trim(), subject: subject.trim(), room: room.trim() };
       if (password.trim()) {
         if (!validPassword(password.trim())) {
           showNotice($('notice'), 'Password non valida: minimo 6 caratteri, con lettere e almeno un numero o simbolo.', 'warn');
@@ -516,21 +571,24 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     async function loadAutoResetConfig() {
       try {
         const data = await API.get('/api/admin/auto-reset');
-        $('autoResetEnabled').value = data.config.enabled ? '1' : '0';
-        $('autoResetTime').value = data.config.time || '';
-        $('autoResetStatus').textContent = data.config.lastRunDate
-          ? `Ultimo azzeramento automatico: ${data.config.lastRunDate}`
+        $('autoResetEnabled').value = data.enabled ? '1' : '0';
+        $('autoResetTime').value = data.time || '';
+        $('autoResetStatus').textContent = data.lastRun
+          ? `Ultimo azzeramento automatico: ${data.lastRun}`
           : 'Nessun azzeramento automatico effettuato.';
       } catch { /* ignore */ }
     }
 
     async function saveAutoResetConfig() {
       clearNotice($('notice'));
+      const enabled = $('autoResetEnabled').value === '1';
+      const time = $('autoResetTime').value.trim();
+      if ((enabled || time) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+        showNotice($('notice'), 'Scrivi l\'orario nel formato HH:MM, es. 23:30.', 'warn');
+        return;
+      }
       try {
-        await API.post('/api/admin/auto-reset', {
-          enabled: $('autoResetEnabled').value === '1',
-          time: $('autoResetTime').value.trim(),
-        });
+        await API.post('/api/admin/auto-reset', { enabled, time });
         showNotice($('notice'), 'Impostazioni auto reset salvate.', 'success');
         await loadAutoResetConfig();
       } catch (e) {
@@ -562,7 +620,6 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
       }
     }
 
-    // Event delegation for teacher actions
     $('teachersBody').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
@@ -577,9 +634,6 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
       else if (action === 'delete') deleteTeacher(teacher);
     });
 
-    // Wire
-    $('loginBtn').addEventListener('click', login);
-    $('adminPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
     $('logoutBtn').addEventListener('click', logout);
     $('refreshBtn').addEventListener('click', () => { loadTeachers(); loadStats(); loadInfo(); });
     $('addTeacherBtn').addEventListener('click', addTeacher);
@@ -592,18 +646,9 @@ if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagi
     $('backupBtn').addEventListener('click', downloadBackup);
     $('saveAutoResetBtn').addEventListener('click', saveAutoResetConfig);
     $('changeAdminPinBtn').addEventListener('click', changeAdminPin);
+    $('savePublicUrlBtn').addEventListener('click', savePublicUrl);
 
-    // Init
-    (async () => {
-      try {
-        const s = await API.get('/api/session');
-        if (s.authenticated && s.role === 'admin') {
-          await showDashboard();
-          return;
-        }
-      } catch { /* ignore */ }
-      // show login (default)
-    })().catch(err => showNotice($('notice'), err.message, 'error'));
+    showDashboard().catch(err => showNotice($('notice'), err.message, 'error'));
   </script>
 </body>
 </html>

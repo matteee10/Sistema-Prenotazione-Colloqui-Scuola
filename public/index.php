@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" href="/favicon.png">
   <title>Colloqui Scuola-Famiglia - Prenota turno</title>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -10,26 +11,37 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">C</div>
+        <div class="brand-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
         <div>
           <h1>Colloqui scuola-famiglia</h1>
-          <p>Prenotazione turno digitale</p>
+          <p>ITT Fermi · Prenotazione turno digitale</p>
         </div>
       </div>
-      <nav class="topbar-nav">
-        <a href="/docente">Area docente</a>
-        <a href="/admin">Amministrazione</a>
+      <nav class="topbar-nav" aria-label="Navigazione famiglie">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Modalità scura">🌙</button>
+        <a href="/" class="is-active">Famiglie</a>
+        <a href="/login">Accesso</a>
+        <a href="/tv">Schermo TV</a>
       </nav>
     </div>
   </header>
 
   <main class="page page-narrow">
     <div class="hero">
-      <h2>Prendi il tuo turno</h2>
-      <p>Scegli il docente, prendi un numero e segui l'avanzamento in tempo reale dal tuo telefono. Nessuna app da installare.</p>
+      <div class="hero-copy">
+        <div class="hero-school"><img src="/logo.png" alt="Logo ITT Fermi"><span>ITT Fermi · Colloqui scuola-famiglia</span></div>
+        <h2>Prendi il tuo turno</h2>
+        <p>Scegli il docente dalla materia, prendi un numero e segui l'avanzamento in tempo reale dal tuo telefono. Si ricorda che è severamente vietato saltare la coda.</p>
+        <div class="stepper">
+          <div class="step"><span class="step-num">1</span> Scegli il docente</div>
+          <div class="step"><span class="step-num">2</span> Prendi il numero</div>
+          <div class="step"><span class="step-num">3</span> Segui la coda</div>
+        </div>
+      </div>
+      <img class="hero-logo-watermark" src="/logo.png" alt="" aria-hidden="true">
     </div>
 
-    <div id="notice" class="notice" style="display:none"></div>
+    <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
 
     <section class="card" id="endedCard" style="display:none;">
       <div class="card-header">
@@ -45,26 +57,29 @@
       <p class="help" style="margin-top:14px;">Se un singolo docente è ancora disponibile, potrebbe apparire nella lista qui sotto.</p>
     </section>
 
-    <section class="card" id="selectCard">
+    <section class="card card-accent" id="selectCard">
       <div class="card-header">
-        <div>
-          <h3>1. Seleziona il docente</h3>
-          <p>Inquadra il QR code fuori dall'aula oppure scegli dalla lista.</p>
+        <div class="card-title">
+          <span class="step-badge">1</span>
+          <div>
+            <h3>Seleziona il docente</h3>
+            <p>Inquadra il QR code fuori dall'aula oppure scegli dalla lista.</p>
+          </div>
         </div>
       </div>
 
       <div class="field">
-        <label for="teacherFilter">Cerca docente o aula</label>
-        <input type="text" id="teacherFilter" placeholder="Es. Rossi, Aula 12..." autocomplete="off">
+        <label for="teacherFilter">Cerca per nome, materia o aula</label>
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">⌕</span>
+          <input type="text" id="teacherFilter" placeholder="Es. Matematica, Rossi, Aula 12..." autocomplete="off">
+        </div>
       </div>
 
-      <div class="field">
-        <label for="teacherSelect">Docente</label>
-        <select id="teacherSelect">
-          <option value="">Caricamento docenti...</option>
-        </select>
-        <div class="help" id="teacherHelp">Il turno vale solo per il docente selezionato.</div>
+      <div class="teacher-cards" id="teacherCards" role="radiogroup" aria-label="Docenti disponibili">
+        <div class="empty-state">Caricamento docenti...</div>
       </div>
+      <div class="help" id="teacherHelp" style="margin:-8px 0 14px;">Tocca la card del docente per vedere la coda e prendere il numero. Il turno vale solo per quel docente.</div>
 
       <div id="teacherPublicStatus" style="margin: 4px 0 14px; display:none;"></div>
 
@@ -87,7 +102,7 @@
       </div>
 
       <div class="notice notice-info" id="avgNotice" style="display:none; margin-top:10px;"></div>
-      <div class="notice notice-warn" id="teacherClosedNotice" style="display:none; margin-top:10px;"></div>
+      <div class="notice notice-warn" id="teacherClosedNotice" role="status" aria-live="polite" style="display:none; margin-top:10px;"></div>
 
       <div class="btn-row">
         <button class="btn btn-primary btn-lg" id="takeTicketBtn">Prendi numero</button>
@@ -96,23 +111,27 @@
       <p class="help" style="margin-top:14px;">Nota: se lasci questa pagina puoi riaprirla dallo stesso telefono per continuare a vedere il tuo turno (finché non chiudi la scheda o cancelli i dati del browser).</p>
     </section>
 
-    <section class="card" id="myTicketCard" style="display:none">
+    <section class="card card-warn" id="myTicketCard" style="display:none">
       <div class="card-header">
-        <div>
-          <h3>2. Il tuo turno</h3>
-          <p id="myTicketTeacher">Docente</p>
-          <div id="myTeacherStatus" style="margin-top:6px;"></div>
+        <div class="card-title">
+          <span class="step-badge amber">2</span>
+          <div>
+            <h3>Il tuo turno</h3>
+            <p id="myTicketTeacher">Docente</p>
+            <div id="myTeacherStatus" style="margin-top:6px;"></div>
+          </div>
         </div>
-        <span class="pill pill-green" id="liveBadge">Aggiornamento in tempo reale</span>
+        <span class="pill pill-green" id="liveBadge"><span class="live-dot"></span>Aggiornamento in tempo reale</span>
       </div>
 
-      <div class="notice notice-warn" id="almostNotice" style="display:none;"></div>
-      <div class="notice notice-success" id="recallNotice" style="display:none;"></div>
+      <div class="notice notice-warn" id="almostNotice" role="status" aria-live="polite" style="display:none;"></div>
+      <div class="notice notice-success" id="recallNotice" role="alert" aria-live="assertive" style="display:none;"></div>
 
       <div class="ticket-card">
         <div class="ticket-label">Il tuo numero</div>
         <div class="ticket-number" id="myNumber">—</div>
         <div class="ticket-meta" id="myPosition">Calcolo posizione...</div>
+        <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="myProgress"></div></div>
         <div class="ticket-hint" id="myHint">Tieni questa pagina aperta. Ti basterà guardare il numero "Ora sta parlando".</div>
       </div>
 
@@ -147,16 +166,17 @@
 
   <script src="/common.js"></script>
   <script>
-    const STORAGE_KEY = 'colloqui_tickets_v1'; // { [teacherId]: { ticketId, number } }
+    const STORAGE_KEY = 'colloqui_tickets_v1';
     let teachers = [];
     let selectedTeacherId = null;
-    let currentTicket = null; // { id, number }
+    let currentTicket = null;
     let eventSource = null;
     let pollTimer = null;
     let lastAhead = null;
     let globalOpen = true;
     let lastStatus = null;
     let lastRecallAt = 0;
+    let lastTeacherSig = '';
 
     function loadTicketsMap() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
@@ -194,26 +214,37 @@
     }
 
     function renderTeacherOptions() {
-      const sel = $('teacherSelect');
+      const box = $('teacherCards');
       const filter = $('teacherFilter').value.trim().toLowerCase();
       const list = teachers.filter(t => {
         if (!filter) return true;
-        const hay = `${t.name || ''} ${t.room || ''}`.toLowerCase();
+        const hay = `${t.name || ''} ${t.subject || ''} ${t.room || ''}`.toLowerCase();
         return hay.includes(filter);
       });
       if (list.length === 0) {
-        sel.innerHTML = '<option value="">Nessun docente trovato</option>';
+        box.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Nessun docente trovato. Prova con un altro nome o materia.</div>';
         $('takeTicketBtn').disabled = true;
         return;
       }
-      sel.innerHTML = '<option value="">-- Seleziona un docente --</option>' +
-        list.map(t => `<option value="${t.id}">${escapeHtml(teacherLabel(t))}${Number(t.colloqui_open) === 0 ? ' — colloqui chiusi' : ''}</option>`).join('');
-      const fromQuery = getQueryTeacherId();
-      const preferred = fromQuery || selectedTeacherId;
-      if (preferred && list.some(t => t.id === preferred)) {
-        sel.value = String(preferred);
-      }
-      $('takeTicketBtn').disabled = false;
+      box.innerHTML = list.map(t => {
+        const closed = Number(t.colloqui_open) === 0;
+        const sel = Number(selectedTeacherId) === Number(t.id);
+        return `<button type="button" class="teacher-card ${sel ? 'is-selected' : ''}" role="radio" aria-checked="${sel}" data-teacher-id="${t.id}">
+          <span class="avatar" aria-hidden="true">${escapeHtml(initialsOf(t.name))}</span>
+          <span class="teacher-card-body">
+            <span class="teacher-card-name">${escapeHtml(t.name)}</span>
+            <span class="teacher-card-meta">
+              ${t.subject ? subjectBadge(t.subject) : '<span class="subject-tag is-missing">Materia da indicare</span>'}
+              ${t.room ? `<span class="room-tag">${escapeHtml(t.room)}</span>` : ''}
+              ${statusPill(t.status || 'presente')}
+              ${closed ? '<span class="pill pill-red">Colloqui chiusi</span>' : ''}
+            </span>
+          </span>
+          <span class="teacher-card-check" aria-hidden="true">✓</span>
+        </button>`;
+      }).join('');
+      const preferred = getQueryTeacherId() || selectedTeacherId;
+      $('takeTicketBtn').disabled = !preferred || !list.some(t => t.id === preferred);
     }
 
     async function loadTeachers() {
@@ -254,10 +285,17 @@
       $('statWaiting').textContent = String(status.waitingCount ?? 0);
       $('statLast').textContent = status.lastNumber ? fmtNum(status.lastNumber) : '—';
       $('statRoom').textContent = status.teacher && status.teacher.room ? `Aula/locale: ${status.teacher.room}` : '\u00a0';
-      const st = status.teacher && status.teacher.status ? status.teacher.status : 'presente';
+      const t = status.teacher;
+      const st = t && t.status ? t.status : 'presente';
       const wrap = $('teacherPublicStatus');
-      wrap.style.display = 'block';
-      wrap.innerHTML = `<span class="muted small">Stato docente: </span>${statusPill(st)}`;
+      wrap.style.display = t ? 'block' : 'none';
+      wrap.innerHTML = t
+        ? `<div class="status-meta"><span class="muted small">Docente selezionato:</span>`
+          + `${t.subject ? subjectBadge(t.subject) : '<span class="subject-tag is-missing">Materia da indicare</span>'}`
+          + `${t.room ? `<span class="room-tag">${escapeHtml(t.room)}</span>` : ''}${statusPill(st)}</div>`
+        : '';
+      const sig = t ? `${t.id}:${t.status}:${t.subject}:${t.colloqui_open}` : '';
+      if (sig !== lastTeacherSig) { lastTeacherSig = sig; renderTeacherOptions(); }
 
       const avgWrap = $('avgNotice');
       const txt = formatAvgText(status.avgMinutes, status.avgSample);
@@ -282,13 +320,6 @@
     function startLiveUpdates(teacherId) {
       stopLiveUpdates();
       if (!teacherId) return;
-
-      const apply = (status) => {
-        renderPublicStatus(status);
-        if (currentTicket) renderMyTicket(status);
-      };
-
-      // PHP usa polling leggero: nessun worker bloccato da connessioni SSE.
       pollTimer = setInterval(() => refreshStatus().catch(() => {}), 3000);
     }
 
@@ -311,11 +342,16 @@
       showRecallIfMine(status);
     }
 
+    function setProgress(pct) {
+      $('myProgress').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    }
+
     function renderMyTicket(status) {
       if (!currentTicket || !status) return;
       $('myNumber').textContent = fmtNum(currentTicket.number);
-      $('myTicketTeacher').textContent = teacherLabel(status.teacher);
-      $('myTeacherStatus').innerHTML = statusPill(status.teacher ? status.teacher.status : 'presente');
+      const t = status.teacher;
+      $('myTicketTeacher').textContent = teacherLabel(t);
+      $('myTeacherStatus').innerHTML = `<div class="status-meta">${t && t.subject ? subjectBadge(t.subject) : ''}${t && t.room ? `<span class="room-tag">${escapeHtml(t.room)}</span>` : ''}${statusPill(t ? t.status : 'presente')}</div>`;
       $('myCurrent').textContent = status.current ? fmtNum(status.current.number) : '—';
 
       const myNum = Number(currentTicket.number);
@@ -323,13 +359,18 @@
 
       $('almostNotice').style.display = 'none';
       $('cancelTicketBtn').disabled = false;
+      $('myTicketCard').classList.remove('is-now');
+      $('myState').classList.remove('is-now');
 
       if (currentNum !== null && currentNum === myNum) {
+        $('myTicketCard').classList.add('is-now');
+        $('myState').classList.add('is-now');
         $('myAhead').textContent = '0';
         $('myPosition').textContent = 'È il tuo turno! Vai dal docente.';
         $('myState').textContent = 'TOCCA A TE';
-        $('myState').style.color = '#1f6a5a';
+        $('myState').style.color = '#0f766e';
         $('myStateSub').textContent = 'presentati ora';
+        setProgress(100);
         $('myHint').textContent = 'Il docente ha chiamato il tuo numero. Se non sei presente, potrebbe passare al successivo.';
         $('cancelTicketBtn').disabled = true;
         return;
@@ -341,26 +382,35 @@
         $('myState').textContent = 'Concluso';
         $('myState').style.color = '#64748b';
         $('myStateSub').textContent = 'numero passato';
+        setProgress(100);
         $('myHint').textContent = 'Se hai ancora bisogno, puoi prendere un nuovo numero.';
         $('cancelTicketBtn').disabled = true;
         return;
       }
 
-      // waiting: compute ahead among waiting with number < mine
-      // We approximate from public status: people ahead = (waitingCount) minus those after me.
-      // Better: ask server for position. We'll do a lightweight fetch.
       $('myState').textContent = 'In attesa';
       $('myState').style.color = '#8a5a12';
       $('myStateSub').textContent = 'aggiornato ora';
       $('myHint').textContent = 'Tieni questa pagina aperta. Quando il numero "Ora sta parlando" diventa il tuo, tocca a te.';
 
-      // compute ahead: number of waiting tickets with number < myNum
-      // Use /ticket/:id endpoint for accuracy.
       API.get(`/api/teachers/${selectedTeacherId}/ticket/${currentTicket.id}`)
         .then(data => {
+          if (data.ticket && ['done', 'cancelled', 'skipped'].includes(data.ticket.status)) {
+            $('myAhead').textContent = '—';
+            $('myPosition').textContent = 'Questo turno è concluso.';
+            $('myState').textContent = 'Concluso';
+            $('myState').style.color = '#64748b';
+            $('myStateSub').textContent = 'turno terminato';
+            $('myHint').textContent = 'Se hai ancora bisogno, puoi prendere un nuovo numero.';
+            $('almostNotice').style.display = 'none';
+            $('cancelTicketBtn').disabled = true;
+            setProgress(100);
+            return;
+          }
           const ahead = Number(data.ahead || 0);
           lastAhead = ahead;
           $('myAhead').textContent = String(ahead);
+          setProgress(ahead === 0 ? 90 : Math.max(8, 85 - ahead * 12));
           if (ahead === 0) {
             $('myPosition').textContent = 'Sei il prossimo. Preparati ad entrare.';
             const almost = $('almostNotice');
@@ -377,7 +427,6 @@
           }
         })
         .catch(() => {
-          // fallback estimate: if no one is current, ahead = myNum - 1 - done? can't know; show waitingCount
           $('myAhead').textContent = '…';
           $('myPosition').textContent = 'Posizione in aggiornamento...';
         });
@@ -395,7 +444,6 @@
         return;
       }
 
-      // Show saved ticket for this teacher if present
       const saved = getSavedTicket(selectedTeacherId);
       if (saved && saved.ticketId) {
         currentTicket = { id: saved.ticketId, number: saved.number };
@@ -417,10 +465,8 @@
       setLoading(btn, true, 'Creazione numero...');
       clearNotice($('notice'));
       try {
-        // If user already has a waiting/current ticket for this teacher, reuse it
         const saved = getSavedTicket(selectedTeacherId);
         if (saved && saved.ticketId) {
-          // Verify it's still valid
           try {
             const data = await API.get(`/api/teachers/${selectedTeacherId}/ticket/${saved.ticketId}`);
             if (data.ticket && (data.ticket.status === 'waiting' || data.ticket.status === 'current')) {
@@ -442,7 +488,6 @@
         renderMyTicket(data.status);
         const when = formatDateTime();
         showNotice($('notice'), `Numero ${fmtNum(currentTicket.number)} preso con successo alle ${when}. Conserva questa pagina aperta: qui vedrai quando tocca a te.`, 'success');
-        // scroll to ticket on mobile
         $('myTicketCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (e) {
         showNotice($('notice'), e.message, 'error');
@@ -473,11 +518,12 @@
       }
     }
 
-    // Wire up
     $('teacherFilter').addEventListener('input', () => renderTeacherOptions());
-    $('teacherSelect').addEventListener('change', (e) => {
-      const val = Number(e.target.value);
-      selectTeacher(val).catch(err => showNotice($('notice'), err.message, 'error'));
+    $('teacherCards').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-teacher-id]');
+      if (!card) return;
+      const id = Number(card.dataset.teacherId);
+      if (id) selectTeacher(id).catch(err => showNotice($('notice'), err.message, 'error'));
     });
     $('takeTicketBtn').addEventListener('click', takeTicket);
     $('refreshBtn').addEventListener('click', () => refreshStatus().catch(err => showNotice($('notice'), err.message, 'error')));
@@ -496,10 +542,9 @@
     });
     $('cancelTicketBtn').addEventListener('click', cancelMyTicket);
 
-    // Init
     loadTeachers().catch(err => {
       showNotice($('notice'), 'Impossibile caricare i docenti: ' + err.message, 'error');
-      $('teacherSelect').innerHTML = '<option value="">Errore di caricamento</option>';
+      $('teacherCards').innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Errore di caricamento</div>';
     });
   </script>
 </body>

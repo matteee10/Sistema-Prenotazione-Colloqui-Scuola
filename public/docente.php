@@ -1,85 +1,128 @@
+<?php
+// Accesso riservato: senza sessione docente si viene indirizzati al login dedicato.
+require_once __DIR__ . '/../php/auth.php';
+header('Cache-Control: no-store, no-cache, must-revalidate');
+if (!teacherSession()) { header('Location: /login_docente'); exit; }
+?>
 <!doctype html>
 <html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Area docente - Colloqui</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <title>Area docente - Colloqui ITT Fermi</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">C</div>
+        <div class="brand-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
         <div>
           <h1>Colloqui scuola-famiglia</h1>
-          <p>Area docente</p>
+          <p>ITT Fermi · Area docente</p>
         </div>
       </div>
       <nav class="topbar-nav">
-        <a href="/">Pagina famiglie</a>
-        <a href="/admin">Amministrazione</a>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Modalità scura">🌙</button>
+        <a href="/">Famiglie</a>
+        <a href="/docente" class="is-active">Area docente</a>
+        <a href="/login_admin">Amministrazione</a>
+        <a href="/tv">Schermo TV</a>
       </nav>
     </div>
   </header>
 
   <main class="page page-narrow">
     <div class="hero">
-      <h2>Gestione coda</h2>
-      <p>Accedi con il tuo PIN per chiamare il numero successivo e gestire la fila.</p>
+      <div class="hero-copy">
+        <div class="hero-school"><img src="/logo.png" alt="Logo ITT Fermi"><span>ITT Fermi · Colloqui scuola-famiglia</span></div>
+        <h2>Gestione coda</h2>
+        <p>Indica la materia e lo stato, poi chiama i numeri delle famiglie in arrivo.</p>
+      </div>
+      <img class="hero-logo-watermark" src="/logo.png" alt="" aria-hidden="true">
     </div>
 
-    <div id="notice" class="notice" style="display:none"></div>
+    <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
 
-    <!-- LOGIN -->
-    <section class="card login-wrap" id="loginCard">
+    <!-- COMPLETAMENTO PROFILO OBBLIGATORIO ALL'INGRESSO -->
+    <section class="card card-warn needs-setup" id="setupCard" style="display:none;">
       <div class="card-header">
-        <div>
-          <h3>Accesso docente</h3>
-          <p>Seleziona il tuo nome e inserisci la password.</p>
+        <div class="card-title">
+          <span class="step-badge amber">!</span>
+          <div>
+            <h3>Completa il tuo profilo</h3>
+            <p>Le famiglie spesso non sanno a quale docente rivolgersi: indica materia e stato prima di iniziare.</p>
+          </div>
         </div>
       </div>
       <div class="field">
-        <label for="loginTeacher">Docente</label>
-        <select id="loginTeacher">
-          <option value="">Caricamento...</option>
-        </select>
+        <label for="setupSubject">Materia che insegni *</label>
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">▤</span>
+          <input type="text" id="setupSubject" placeholder="Es. Matematica, Italiano, Scienze..." maxlength="120">
+        </div>
+        <div class="help">Verrà mostrata accanto al tuo nome nella lista per le famiglie e sul cartello QR.</div>
       </div>
       <div class="field">
-        <label for="loginPin">Password</label>
-        <input type="password" id="loginPin" autocomplete="current-password" placeholder="Password docente">
+        <label>Stato visibile alle famiglie</label>
+        <div class="segmented" id="setupStatusSegment">
+          <button class="btn btn-sm" type="button" data-setup-status="presente">Presente</button>
+          <button class="btn btn-sm" type="button" data-setup-status="assente">Assente</button>
+          <button class="btn btn-sm" type="button" data-setup-status="torna_subito">Torna subito</button>
+        </div>
       </div>
-      <button class="btn btn-primary btn-block" id="loginBtn">Entra</button>
-      <p class="help" style="margin-top:14px;">La password viene fornita dall'amministratore. Se l'hai dimenticata, chiedi all'admin di reimpostarla.</p>
+      <button class="btn btn-primary btn-lg" id="setupSaveBtn">Salva e continua</button>
     </section>
 
     <!-- DASHBOARD -->
     <section id="dashboard" style="display:none">
-      <div class="card">
+      <div class="card card-accent" id="profileCard">
         <div class="card-header">
-          <div>
-            <h3 id="teacherName">Docente</h3>
-            <p id="teacherRoom" class="muted"> </p>
-            <div id="teacherStatusPill" style="margin-top:8px;"></div>
+          <div class="teacher-identity">
+            <div class="avatar avatar-lg" id="teacherAvatar" aria-hidden="true">D</div>
+            <div>
+              <h3 id="teacherName">Docente</h3>
+              <p id="teacherRoom" class="muted">&nbsp;</p>
+              <div id="teacherStatusPill" style="margin-top:8px;"></div>
+            </div>
           </div>
           <div class="btn-row">
-            <span class="pill pill-green" id="liveBadge">In tempo reale</span>
+            <span class="pill pill-green" id="liveBadge"><span class="live-dot"></span>In tempo reale</span>
             <button class="btn btn-ghost btn-sm" id="logoutBtn">Esci</button>
           </div>
         </div>
 
-        <div class="notice notice-info" style="display:block; margin-bottom:18px;">
-          <strong>Stato visibile alle famiglie:</strong>
-          <div class="btn-row" style="margin-top:10px;">
-            <button class="btn btn-secondary btn-sm" data-status="presente">Presente</button>
-            <button class="btn btn-secondary btn-sm" data-status="assente">Assente</button>
-            <button class="btn btn-secondary btn-sm" data-status="torna_subito">Torna subito</button>
-          </div>
-          <div class="small muted" style="margin-top:8px;">Le famiglie vedranno questo stato sulla pagina pubblica.</div>
+        <div class="notice notice-warn" id="subjectReminder" style="display:none;">
+          <strong>Manca la tua materia.</strong> Inseriscila qui sotto: senza materia le famiglie faticano a riconoscerti.
         </div>
 
-        <div class="notice notice-info" id="avgNotice" style="display:none;"></div>
-        <div class="notice notice-warn" id="closedNotice" style="display:none;"></div>
+        <div class="grid-2" style="align-items:end;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="subjectInput">Materia che insegni *</label>
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">▤</span>
+              <input type="text" id="subjectInput" placeholder="Es. Matematica, Italiano..." maxlength="120">
+            </div>
+          </div>
+          <div>
+            <label>Stato visibile alle famiglie</label>
+            <div class="segmented" id="statusSegment">
+              <button class="btn btn-sm" type="button" data-status="presente">Presente</button>
+              <button class="btn btn-sm" type="button" data-status="assente">Assente</button>
+              <button class="btn btn-sm" type="button" data-status="torna_subito">Torna subito</button>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:16px;">
+          <button class="btn btn-primary btn-sm" id="saveSubjectBtn">Salva materia</button>
+          <span class="small muted" id="subjectSavedMsg"></span>
+        </div>
+      </div>
+
+      <div class="card card-accent">
+        <div class="notice notice-info" id="avgNotice" style="display:none; margin-bottom:16px;"></div>
+        <div class="notice notice-warn" id="closedNotice" style="display:none; margin-bottom:16px;"></div>
 
         <div class="status-board" aria-live="polite">
           <div class="stat">
@@ -106,7 +149,7 @@
         </div>
         <div class="btn-row" style="margin-top:12px;">
           <button class="btn btn-danger" id="endColloquiBtn" style="flex:1;">Termina i miei colloqui</button>
-          <button class="btn btn-secondary" id="reopenColloquiBtn" style="flex:1;">Riapr i miei colloqui</button>
+          <button class="btn btn-secondary" id="reopenColloquiBtn" style="flex:1;">Riapri i miei colloqui</button>
         </div>
         <p class="help" style="margin-top:12px;">"Chiama prossimo" chiude il turno attuale e chiama il numero successivo. Usa "Salta attuale" se la persona non si è presentata.</p>
       </div>
@@ -154,13 +197,11 @@
 
   <script src="/common.js"></script>
   <script>
-    let session = null;
     let teacherId = null;
-    let eventSource = null;
     let pollTimer = null;
+    let setupStatus = 'presente';
 
     function stopLive() {
-      if (eventSource) { eventSource.close(); eventSource = null; }
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     }
 
@@ -171,66 +212,32 @@
       pollTimer = setInterval(() => refreshQueue().catch(() => {}), 3000);
     }
 
-    async function loadTeachersForLogin() {
-      const data = await API.get('/api/teachers');
-      const sel = $('loginTeacher');
-      const list = data.teachers || [];
-      if (list.length === 0) {
-        sel.innerHTML = '<option value="">Nessun docente configurato</option>';
-        return;
-      }
-      sel.innerHTML = '<option value="">-- Seleziona il tuo nome --</option>' +
-        list.map(t => `<option value="${t.id}">${escapeHtml(teacherLabel(t))}</option>`).join('');
-    }
-
-    async function login() {
-      clearNotice($('notice'));
-      const id = Number($('loginTeacher').value);
-      const password = $('loginPin').value;
-      if (!id) { showNotice($('notice'), 'Seleziona il docente.', 'warn'); return; }
-      if (!password) { showNotice($('notice'), 'Inserisci la password.', 'warn'); return; }
-      const btn = $('loginBtn');
-      setLoading(btn, true, 'Accesso...');
-      try {
-        const data = await API.post('/api/teacher/login', { teacherId: id, password });
-        teacherId = data.teacher.id;
-        session = { role: 'teacher', teacherId };
-        $('loginPin').value = '';
-        await showDashboard();
-      } catch (e) {
-        showNotice($('notice'), e.message, 'error');
-      } finally {
-        setLoading(btn, false);
-      }
-    }
-
     async function logout() {
       try { await API.post('/api/logout', {}); } catch {}
       stopLive();
-      session = null;
-      teacherId = null;
-      $('dashboard').style.display = 'none';
-      $('loginCard').style.display = 'block';
-      clearNotice($('notice'));
-    }
-
-    async function showDashboard() {
-      $('loginCard').style.display = 'none';
-      $('dashboard').style.display = 'block';
-      await refreshQueue();
-      startLive();
+      location.href = '/login_docente';
     }
 
     function renderQueue(data) {
       const t = data.teacher;
       const q = data.queue;
       $('teacherName').textContent = t.name;
-      $('teacherRoom').textContent = t.room ? `Aula/locale: ${t.room}` : 'Nessuna aula indicata';
+      $('teacherRoom').textContent = [t.subject ? `Materia: ${t.subject}` : 'Materia non indicata', t.room ? `Aula/locale: ${t.room}` : ''].filter(Boolean).join(' · ');
       $('teacherStatusPill').innerHTML = statusPill(t.status || 'presente');
+      $('teacherAvatar').textContent = initialsOf(t.name);
 
-      const current = q.current;
-      $('curNumber').textContent = current ? fmtNum(current.number) : '—';
-      $('curSub').textContent = current ? 'numero attuale' : 'nessun numero chiamato';
+      // Non sovrascrivere il testo mentre il docente sta digitando la materia.
+      const subj = $('subjectInput');
+      if (document.activeElement !== subj) subj.value = t.subject || '';
+      const missing = !t.subject || t.subject.trim() === '';
+      $('subjectReminder').style.display = missing ? 'block' : 'none';
+      $('profileCard').classList.toggle('needs-setup', missing);
+      document.querySelectorAll('[data-status]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.status === (t.status || 'presente'));
+      });
+
+      $('curNumber').textContent = q.current ? fmtNum(q.current.number) : '—';
+      $('curSub').textContent = q.current ? 'numero attuale' : 'nessun numero chiamato';
 
       const avgWrap = $('avgNotice');
       avgWrap.style.display = 'block';
@@ -288,12 +295,13 @@
           `;
         }).join('');
       }
+      return t;
     }
 
     async function refreshQueue() {
-      if (!teacherId) return;
+      if (!teacherId) return null;
       const data = await API.get(`/api/teachers/${teacherId}/queue`);
-      renderQueue(data);
+      return renderQueue(data);
     }
 
     async function doAction(action, confirmMsg) {
@@ -305,23 +313,16 @@
         await refreshQueue();
       } catch (e) {
         showNotice($('notice'), e.message, 'error');
-        if (e.message.toLowerCase().includes('autorizz')) {
-          await logout();
-        }
+        if (e.message.toLowerCase().includes('autorizz')) await logout();
       }
     }
 
-    async function tryRestoreSession() {
-      try {
-        const s = await API.get('/api/session');
-        if (s.authenticated && s.role === 'teacher' && s.teacherId) {
-          teacherId = s.teacherId;
-          session = s;
-          await showDashboard();
-          return true;
-        }
-      } catch { /* ignore */ }
-      return false;
+    async function enterDashboard() {
+      $('setupCard').style.display = 'none';
+      $('dashboard').style.display = 'block';
+      const t = await refreshQueue();
+      startLive();
+      return t;
     }
 
     async function setStatus(status) {
@@ -332,6 +333,50 @@
         showNotice($('notice'), `Stato aggiornato: ${statusLabel(status)}.`, 'success');
       } catch (e) {
         showNotice($('notice'), e.message, 'error');
+      }
+    }
+
+    async function saveSubject() {
+      if (!teacherId) return;
+      const subject = $('subjectInput').value.trim();
+      if (!subject) {
+        showNotice($('notice'), 'Inserisci la materia che insegni.', 'warn');
+        $('subjectInput').focus();
+        return;
+      }
+      const btn = $('saveSubjectBtn');
+      setLoading(btn, true, 'Salvataggio...');
+      try {
+        await API.post(`/api/teachers/${teacherId}/subject`, { subject });
+        $('subjectSavedMsg').textContent = 'Materia salvata.';
+        showNotice($('notice'), 'Materia aggiornata: le famiglie la vedono nella lista.', 'success');
+        await refreshQueue();
+      } catch (e) {
+        showNotice($('notice'), e.message, 'error');
+      } finally {
+        setLoading(btn, false);
+      }
+    }
+
+    async function completeSetup() {
+      if (!teacherId) return;
+      const subject = $('setupSubject').value.trim();
+      if (!subject) {
+        showNotice($('notice'), 'Inserisci la materia che insegni per continuare.', 'warn');
+        $('setupSubject').focus();
+        return;
+      }
+      const btn = $('setupSaveBtn');
+      setLoading(btn, true, 'Salvataggio...');
+      try {
+        await API.post(`/api/teachers/${teacherId}/subject`, { subject });
+        await API.post(`/api/teachers/${teacherId}/status`, { status: setupStatus });
+        await enterDashboard();
+        showNotice($('notice'), 'Profilo completato. Ora puoi gestire la coda.', 'success');
+      } catch (e) {
+        showNotice($('notice'), e.message, 'error');
+      } finally {
+        setLoading(btn, false);
       }
     }
 
@@ -348,8 +393,6 @@
     }
 
     // Wire
-    $('loginBtn').addEventListener('click', login);
-    $('loginPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
     $('logoutBtn').addEventListener('click', logout);
     $('nextBtn').addEventListener('click', () => doAction('next'));
     $('recallBtn').addEventListener('click', () => doAction('recall'));
@@ -358,19 +401,37 @@
     document.querySelectorAll('[data-status]').forEach(btn => {
       btn.addEventListener('click', () => setStatus(btn.dataset.status));
     });
+    document.querySelectorAll('[data-setup-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setupStatus = btn.dataset.setupStatus;
+        document.querySelectorAll('[data-setup-status]').forEach(b => b.classList.toggle('is-active', b === btn));
+      });
+    });
+    document.querySelector('[data-setup-status="presente"]').classList.add('is-active');
+    $('saveSubjectBtn').addEventListener('click', saveSubject);
+    $('setupSaveBtn').addEventListener('click', completeSetup);
+    $('setupSubject').addEventListener('keydown', (e) => { if (e.key === 'Enter') completeSetup(); });
     $('endColloquiBtn').addEventListener('click', () => setColloquiOpen(false));
     $('reopenColloquiBtn').addEventListener('click', () => setColloquiOpen(true));
 
-    // Init
+    // Init: la sessione docente è verificata dal server; chiedi materia e stato se mancano.
     (async () => {
-      await loadTeachersForLogin();
-      const restored = await tryRestoreSession();
-      if (!restored) {
-        // If only one teacher exists, preselect
-        const sel = $('loginTeacher');
-        if (sel.options.length === 2) sel.selectedIndex = 1;
+      try {
+        const s = await API.get('/api/session');
+        if (!s.authenticated || s.role !== 'teacher' || !s.teacherId) { await logout(); return; }
+        teacherId = s.teacherId;
+        const t = await refreshQueue();
+        if (t && (!t.subject || !t.subject.trim())) {
+          $('dashboard').style.display = 'none';
+          $('setupCard').style.display = 'block';
+          $('setupSubject').focus();
+        } else {
+          await enterDashboard();
+        }
+      } catch (err) {
+        showNotice($('notice'), err.message, 'error');
       }
-    })().catch(err => showNotice($('notice'), err.message, 'error'));
+    })();
   </script>
 </body>
 </html>
