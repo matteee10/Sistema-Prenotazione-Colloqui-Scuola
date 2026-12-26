@@ -6,9 +6,14 @@ checkOrigin();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $route = '/' . trim((string) ($_GET['route'] ?? ''), '/');
 
+// Lunghezza in caratteri UTF-8 senza dipendere dall'estensione mbstring.
+function textLength(string $s): int {
+    return preg_match_all('/./u', $s) ?: strlen($s);
+}
+
 function publicTeacher(int $id): ?array {
     global $pdo;
-    $st = $pdo->prepare('SELECT id,name,room,active,status,colloqui_open FROM teachers WHERE id=?');
+    $st = $pdo->prepare('SELECT id,name,subject,room,active,status,colloqui_open FROM teachers WHERE id=?');
     $st->execute([$id]);
     $row = $st->fetch();
     if (!$row) return null;
@@ -94,7 +99,7 @@ if ($method === 'POST' && $route === '/api/logout') {
     jsonResponse(['ok' => true]);
 }
 if ($method === 'GET' && $route === '/api/teachers') {
-    $rows = $pdo->query('SELECT id,name,room,active,status,colloqui_open FROM teachers WHERE active=1 ORDER BY name COLLATE NOCASE')->fetchAll();
+    $rows = $pdo->query('SELECT id,name,subject,room,active,status,colloqui_open FROM teachers WHERE active=1 ORDER BY name COLLATE NOCASE')->fetchAll();
     foreach ($rows as &$r) $r['colloquiOpen'] = (int) $r['colloqui_open'];
     unset($r);
     jsonResponse(['teachers' => $rows]);
@@ -201,6 +206,15 @@ if (preg_match('#^/api/teachers/(\d+)/status$#', $route, $m) && $method === 'POS
     jsonResponse(['ok' => true, 'status' => publicStatus($id)]);
 }
 
+if (preg_match('#^/api/teachers/(\d+)/subject$#', $route, $m) && $method === 'POST') {
+    $id = (int) $m[1]; requireTeacher($id);
+    $body = requireJson();
+    $subject = trim((string) ($body['subject'] ?? ''));
+    if ($subject === '' || textLength($subject) > 120) badRequest('Inserisci la materia (massimo 120 caratteri)');
+    $pdo->prepare('UPDATE teachers SET subject=? WHERE id=?')->execute([$subject, $id]);
+    jsonResponse(['ok' => true, 'status' => publicStatus($id)]);
+}
+
 if (preg_match('#^/api/teachers/(\d+)/colloqui$#', $route, $m) && $method === 'POST') {
     $id = (int) $m[1]; requireTeacher($id);
     $body = requireJson();
@@ -209,13 +223,14 @@ if (preg_match('#^/api/teachers/(\d+)/colloqui$#', $route, $m) && $method === 'P
 }
 
 if ($method === 'POST' && $route === '/api/teacher/login') {
-    if (!rateLimit('teacher_login', 8, 300)) badRequest('Troppi tentativi', 429);
+    if (!rateLimit('teacher_login', 5, 60)) badRequest('Troppi tentativi: ricarica la pagina e riprova tra un minuto', 429);
     $body = requireJson();
-    $st = $pdo->prepare('SELECT id,name,room,pin,active,status,colloqui_open FROM teachers WHERE id=?');
+    $st = $pdo->prepare('SELECT id,name,subject,room,pin,active,status,colloqui_open FROM teachers WHERE id=?');
     $st->execute([(int) ($body['teacherId'] ?? 0)]);
     $teacher = $st->fetch();
     if (!$teacher || !(int) $teacher['active'] || !verifySecret((string) ($body['password'] ?? ''), (string) $teacher['pin'])) badRequest('Password o docente errato', 401);
     unset($teacher['pin']);
+    rateLimitReset('teacher_login');
     session_regenerate_id(true);
     $_SESSION['teacher'] = ['id' => (int) $teacher['id'], 'name' => $teacher['name']];
     jsonResponse(['teacher' => $teacher]);
@@ -228,10 +243,11 @@ if (str_starts_with($route, '/api/admin/')) {
 }
 
 if ($method === 'POST' && $route === '/api/admin/login') {
-    if (!rateLimit('admin_login', 8, 300)) badRequest('Troppi tentativi', 429);
+    if (!rateLimit('admin_login', 5, 60)) badRequest('Troppi tentativi: ricarica la pagina e riprova tra un minuto', 429);
     $body = requireJson();
     $stored = settingGet('admin_pin', '');
     if (!verifySecret((string) ($body['pin'] ?? ''), $stored)) badRequest('PIN errato', 401);
+    rateLimitReset('admin_login');
     session_regenerate_id(true);
     $_SESSION['admin'] = true;
     jsonResponse(['ok' => true]);
@@ -240,7 +256,7 @@ if ($method === 'POST' && $route === '/api/admin/login') {
 requireAdmin();
 
 if ($method === 'GET' && $route === '/api/admin/teachers') {
-    $rows = $pdo->query('SELECT id,name,room,active,status,colloqui_open FROM teachers ORDER BY name COLLATE NOCASE')->fetchAll();
+    $rows = $pdo->query('SELECT id,name,subject,room,active,status,colloqui_open FROM teachers ORDER BY name COLLATE NOCASE')->fetchAll();
     foreach ($rows as &$r) $r['colloquiOpen'] = (int) $r['colloqui_open'];
     unset($r);
     jsonResponse(['teachers' => $rows]);
@@ -248,12 +264,15 @@ if ($method === 'GET' && $route === '/api/admin/teachers') {
 
 if ($method === 'POST' && $route === '/api/admin/teachers') {
     $body = requireJson();
-    $name = trim((string) ($body['name'] ?? '')); $room = trim((string) ($body['room'] ?? ''));
+    $name = trim((string) ($body['name'] ?? ''));
+    $subject = trim((string) ($body['subject'] ?? ''));
+    $room = trim((string) ($body['room'] ?? ''));
     $password = trim((string) ($body['password'] ?? ''));
     if ($name === '' || strlen($password) < 6) badRequest('Nome richiesto e password di almeno 6 caratteri');
+    if (textLength($subject) > 120) badRequest('La materia è troppo lunga (massimo 120 caratteri)');
     $status = in_array($body['status'] ?? '', ['presente','assente','torna_subito'], true) ? $body['status'] : 'presente';
-    $st = $pdo->prepare('INSERT INTO teachers(name,room,pin,status,colloqui_open) VALUES(?,?,?,?,1)');
-    $st->execute([$name, $room, hashSecret($password), $status]);
+    $st = $pdo->prepare('INSERT INTO teachers(name,subject,room,pin,status,colloqui_open) VALUES(?,?,?,?,?,1)');
+    $st->execute([$name, $subject, $room, hashSecret($password), $status]);
     jsonResponse(['id' => (int) $pdo->lastInsertId()]);
 }
 
@@ -262,6 +281,11 @@ if (preg_match('#^/api/admin/teachers/(\d+)$#', $route, $m) && $method === 'PUT'
     if (!publicTeacher($id)) badRequest('Docente non trovato', 404);
     $fields = []; $values = [];
     if (isset($body['name']) && trim((string) $body['name']) !== '') { $fields[] = 'name=?'; $values[] = trim((string) $body['name']); }
+    if (array_key_exists('subject', $body)) {
+        $subject = trim((string) $body['subject']);
+        if (textLength($subject) > 120) badRequest('La materia è troppo lunga (massimo 120 caratteri)');
+        $fields[] = 'subject=?'; $values[] = $subject;
+    }
     if (array_key_exists('room', $body)) { $fields[] = 'room=?'; $values[] = trim((string) $body['room']); }
     if (array_key_exists('active', $body)) { $fields[] = 'active=?'; $values[] = !empty($body['active']) ? 1 : 0; }
     if (array_key_exists('colloqui_open', $body)) { $fields[] = 'colloqui_open=?'; $values[] = !empty($body['colloqui_open']) ? 1 : 0; }
@@ -335,6 +359,8 @@ if ($method === 'GET' && $route === '/api/admin/stats') {
         'waiting' => (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE status='waiting'")->fetchColumn(),
         'current' => (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE status='current'")->fetchColumn(),
         'teachers' => (int) $pdo->query('SELECT COUNT(*) FROM teachers')->fetchColumn(),
+        'activeTeachers' => (int) $pdo->query('SELECT COUNT(*) FROM teachers WHERE active=1')->fetchColumn(),
+        'done' => (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE status='done'")->fetchColumn(),
     ]);
 }
 

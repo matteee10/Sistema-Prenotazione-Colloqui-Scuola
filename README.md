@@ -32,10 +32,12 @@ Sistema locale per la gestione digitale delle code dei colloqui scuola-famiglia.
 
 ## Come funziona
 
-- **Famiglie (`/`)**: cercano il docente per nome/aula o arrivano dal QR con `/?t=ID`, visualizzano il tempo medio del docente con avvertenza sulla variabilità, prendono un numero con conferma e monitorano la coda. Possono rinunciare al turno.
-- **Docenti (`/docente`)**: accedono con password alfanumerica, visualizzano la coda e il tempo medio, impostano lo stato pubblico (**Presente / Assente / Torna subito**) e chiamano, saltano o richiamano i numeri. Possono terminare o riaprire i propri colloqui.
-- **Amministrazione (`/admin`)**: accesso con PIN amministratore opzionalmente protetto da chiave, gestione docenti, generazione/stampa QR, schermo TV, azzeramento code, apertura/chiusura globale, auto-reset, backup SQLite e cambio PIN.
-- **Schermo TV (`/tv`, alias `/qr`)**: pagina a schermo intero da lasciare aperta su una TV all'ingresso, con un QR grande che porta direttamente al sito e 3 istruzioni brevi. L'indirizzo del QR è quello pubblico impostato in `/admin` (oppure l'indirizzo con cui è aperta la TV). Non mostra link ad aree riservate.
+- **Famiglie (`/`)**: cercano il docente per **nome, materia o aula** (card con materia e stato ben visibili) o arrivano dal QR con `/?t=ID`, visualizzano il tempo medio del docente con avvertenza sulla variabilità, prendono un numero con conferma e monitorano la coda. Possono rinunciare al turno.
+- **Accesso riservato (`/login`, `/login_docente`, `/login_admin`)**: pagine di login separate per docenti e amministratore. Aprire `/docente` o `/admin` senza sessione rimanda automaticamente al login dedicato; dopo 5 password errate il modulo si blocca e occorre ricaricare la pagina.
+- **Docenti (`/docente`)**: al primo ingresso inseriscono **materia e stato** obbligatoriamente, così le famiglie sanno subito a chi rivolgersi. La materia è modificabile in ogni momento insieme allo stato pubblico (**Presente / Assente / Torna subito**); gestiscono la coda, il tempo medio e chiamano, saltano o richiamano i numeri. Possono terminare o riaprire i propri colloqui.
+- **Amministrazione (`/admin`)**: accesso con PIN amministratore opzionalmente protetto da chiave, gestione docenti e materie, generazione/stampa QR (con logo e materia sul cartello), schermo TV, azzeramento code, apertura/chiusura globale, auto-reset, backup SQLite e cambio PIN.
+- **Schermo TV (`/tv`, alias `/qr`)**: pagina a schermo intero da lasciare aperta su una TV all'ingresso, con logo ITT Fermi e un QR grande che porta direttamente al sito e 3 istruzioni brevi. L'indirizzo del QR è quello pubblico impostato in `/admin` (oppure l'indirizzo con cui è aperta la TV). Non mostra link ad aree riservate.
+- **Interfaccia**: logo ITT Fermi in tutte le pagine e nei cartelli stampati, tema chiaro/scuro commutabile con un pulsante (rispetta la preferenza di sistema e la salva nel browser).
 
 Quando i colloqui sono terminati, la home mostra:
 
@@ -64,7 +66,7 @@ cd /percorso/Sistema-Prenotazione-Colloqui-Scuola
 ADMIN_KEY="chiave-segreta" php -S localhost:8000 -t public router.php
 ```
 
-Poi apri `http://localhost:8000/`, `/docente` e `/admin?k=chiave-segreta`.
+Poi apri `http://localhost:8000/`, `/login_docente`, `/login_admin?k=chiave-segreta` e `/tv`.
 `router.php` (nella radice del progetto) abilita gli URL puliti anche senza Apache.
 
 ---
@@ -136,8 +138,10 @@ SetEnv ADMIN_KEY "CHIAVE-SEGRETA"
 Il primo accesso all'area amministrativa protetta avviene con:
 
 ```text
-https://NOME.duckdns.org/admin?k=CHIAVE-SEGRETA
+https://NOME.duckdns.org/login_admin?k=CHIAVE-SEGRETA
 ```
+
+La chiave resta nella sessione: dopo il login si entra in `/admin`.
 
 ---
 
@@ -179,12 +183,17 @@ Se la rete scolastica usa CGNAT o blocca il port forwarding, usare **Cloudflare 
 Sistema-Prenotazione-Colloqui-Scuola/
 ├── public/
 │   ├── index.php       # Pagina famiglie
-│   ├── docente.php     # Pagina docente
+│   ├── login.php       # Scelta del tipo di accesso
+│   ├── login_docente.php  # Login docente
+│   ├── login_admin.php    # Login amministratore
+│   ├── docente.php     # Pagina docente (materia + stato + coda)
 │   ├── admin.php       # Amministrazione
 │   ├── tv.php          # Schermo TV con QR all'ingresso
 │   ├── api.php         # Router API PHP
-│   ├── common.js       # Funzioni JavaScript condivise
-│   ├── style.css       # Stile responsive
+│   ├── common.js       # Funzioni JavaScript condivise e tema chiaro/scuro
+│   ├── style.css       # Stile responsive e modalità scura
+│   ├── logo.png        # Logo ITT Fermi per l'interfaccia
+│   ├── favicon.png     # Icona del sito
 │   └── qrcode.min.js   # Libreria QR locale
 ├── php/
 │   ├── config.php      # Configurazione e cookie sessione
@@ -210,9 +219,9 @@ Sistema-Prenotazione-Colloqui-Scuola/
 - **Transazioni:** SQLite usa `BEGIN IMMEDIATE` per evitare numeri duplicati.
 - **SQLite:** `WAL`, `synchronous=NORMAL` e `busy_timeout=5000`.
 - **Sessioni:** cookie `HttpOnly`, `SameSite=Lax`, `Secure` quando arriva HTTPS.
-- **Rate limit:** login e presa turno sono limitati per sessione/IP logica.
+- **Rate limit:** login (max 5 password errate, poi blocco fino al ricaricamento della pagina) e presa turno sono limitati per sessione/IP logica.
 - **Idempotenza:** il ticket usa `ctok` per evitare duplicati accidentali.
-- **Area admin:** può essere nascosta con `ADMIN_KEY`; dopo il logout serve di nuovo `/admin?k=CHIAVE`.
+- **Area admin:** può essere nascosta con `ADMIN_KEY`; dopo il logout serve di nuovo `/login_admin?k=CHIAVE`.
 - **Difese per sito pubblico:** verifica `Origin`, richiesta JSON, confronto a tempo costante e rate limit per la chiave admin, rigenerazione dell'ID sessione a login/logout, `PUBLIC_MODE` fail-closed, rate limit condiviso per IP (solo hash giornaliero), cookie `Secure`/`HttpOnly`/`SameSite=Lax`, header CSP/HSTS/X-Frame-Options, `ServerTokens Prod`, `TraceEnable Off`, `expose_php off`, blocco di file nascosti e `.db`.
 - **Nessun IP nei log:** Apache non scrive l'access log con gli indirizzi delle famiglie.
 

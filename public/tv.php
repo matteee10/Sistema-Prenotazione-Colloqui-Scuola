@@ -3,24 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='44' font-size='38' font-family='sans-serif' font-weight='800' fill='white' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="/favicon.png">
   <title>Colloqui scuola-famiglia - Inquadra il QR</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="tv-body">
   <header class="tv-topbar">
     <div class="tv-brand">
-      <div class="brand-mark">C</div>
+      <div class="tv-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
       <div>
-        <div class="tv-kicker">Colloqui scuola-famiglia</div>
+        <div class="tv-kicker">ITT Fermi · Colloqui scuola-famiglia</div>
         <div class="tv-brand-sub">Benvenuti</div>
       </div>
     </div>
-    <button class="btn btn-secondary btn-sm no-print" id="fullscreenBtn" type="button">Schermo intero</button>
+    <div class="btn-row">
+      <button id="themeToggle" class="theme-toggle no-print" type="button" aria-label="Modalità scura">🌙</button>
+      <button class="btn btn-secondary btn-sm no-print" id="fullscreenBtn" type="button">Schermo intero</button>
+    </div>
   </header>
 
   <main class="tv-stage">
     <div class="tv-card" id="tvCard">
+      <div class="tv-card-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
       <div class="tv-intro">
         <span class="hero-kicker">Prenotazione turno</span>
         <h1>Inquadra il QR code</h1>

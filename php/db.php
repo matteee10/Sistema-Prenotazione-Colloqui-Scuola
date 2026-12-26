@@ -15,6 +15,7 @@ $pdo->exec('PRAGMA foreign_keys = ON');
 $pdo->exec("CREATE TABLE IF NOT EXISTS teachers (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  name TEXT NOT NULL,
+ subject TEXT NOT NULL DEFAULT '',
  room TEXT NOT NULL DEFAULT '',
  pin TEXT NOT NULL,
  active INTEGER NOT NULL DEFAULT 1,
@@ -41,6 +42,12 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_status ON tickets(teacher_id,status,number);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_number ON tickets(teacher_id,number);
 CREATE INDEX IF NOT EXISTS idx_tickets_teacher_client ON tickets(teacher_id,client_token,status);");
+
+// Migrazione per database già esistenti: aggiunge la materia ai docenti.
+$cols = $pdo->query('PRAGMA table_info(teachers)')->fetchAll(PDO::FETCH_COLUMN, 1);
+if (!in_array('subject', $cols, true)) {
+    $pdo->exec("ALTER TABLE teachers ADD COLUMN subject TEXT NOT NULL DEFAULT ''");
+}
 
 // Transazione atomica per numerazione e cambi di coda.
 function runTx(callable $fn) {
@@ -96,6 +103,12 @@ function rateLimit(string $key, int $limit, int $seconds): bool {
         $pdo->prepare('UPDATE rate_limits SET count=? WHERE key=?')->execute([$count,$full]);
         return $count <= $limit;
     });
+}
+
+// Azzera i tentativi errati dopo un accesso riuscito (i login validi non consumano il budget).
+function rateLimitReset(string $key): void {
+    global $pdo;
+    $pdo->prepare('DELETE FROM rate_limits WHERE key=?')->execute([$key . ':' . clientKey()]);
 }
 
 // Pulizia periodica della tabella rate limit (una volta ogni ~10 minuti).

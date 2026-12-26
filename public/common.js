@@ -79,7 +79,21 @@ function setLoading(btn, loading, loadingText = 'Attendere...') {
 
 function teacherLabel(t) {
   if (!t) return '';
-  return t.room ? `${t.name} (${t.room})` : t.name;
+  let label = String(t.name || '');
+  if (t.subject) label += ` · ${t.subject}`;
+  if (t.room) label += ` (${t.room})`;
+  return label;
+}
+
+function subjectBadge(subject) {
+  if (!subject) return '';
+  return `<span class="subject-tag">${escapeHtml(subject)}</span>`;
+}
+
+function initialsOf(name) {
+  return String(name || '')
+    .replace(/^(prof\.?|prof\.ssa|sig\.?|sig\.ra|dott\.?|dott\.ssa)\s*/i, '')
+    .trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase() || 'D';
 }
 
 function statusLabel(status) {
@@ -119,3 +133,32 @@ function formatDateTime(isoOrNow) {
   const d = isoOrNow ? new Date(isoOrNow) : new Date();
   return d.toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+
+// Modalità scura: preferenza di sistema, salvata nel browser, commutabile in ogni pagina.
+function initTheme() {
+  const key = 'colloqui_theme';
+  let theme;
+  try { theme = localStorage.getItem(key); } catch { theme = null; }
+  if (theme !== 'dark' && theme !== 'light') {
+    theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  const apply = (t) => {
+    document.documentElement.dataset.theme = t;
+    const btn = $('themeToggle');
+    if (btn) {
+      btn.textContent = t === 'dark' ? '☀️' : '🌙';
+      btn.setAttribute('aria-label', t === 'dark' ? 'Attiva modalità chiara' : 'Attiva modalità scura');
+      btn.title = t === 'dark' ? 'Modalità chiara' : 'Modalità scura';
+      btn.setAttribute('aria-pressed', t === 'dark' ? 'true' : 'false');
+    }
+  };
+  apply(theme);
+  const btn = $('themeToggle');
+  if (btn) btn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(key, next); } catch { /* ignore */ }
+    apply(next);
+  });
+}
+
+initTheme();
