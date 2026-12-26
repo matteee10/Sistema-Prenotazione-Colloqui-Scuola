@@ -1,10 +1,10 @@
 <?php
-// Login riservato all'amministratore: dopo l'accesso si entra in /admin.php.
+// Login riservato all'amministratore: dopo l'accesso si entra in /admin.
 require_once __DIR__ . '/../php/auth.php';
 header('Cache-Control: no-store, no-cache, must-revalidate');
 // Gate segreto opzionale: ?k=CHIAVE lo salva in sessione (confronto a tempo costante).
 if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagina non trovata'); }
-if (!empty($_SESSION['admin'])) { header('Location: /admin.php'); exit; }
+if (!empty($_SESSION['admin'])) { header('Location: /admin'); exit; }
 ?>
 <!doctype html>
 <html lang="it">
@@ -97,7 +97,7 @@ if (!empty($_SESSION['admin'])) { header('Location: /admin.php'); exit; }
       setLoading($('loginBtn'), true, 'Accesso...');
       try {
         await API.post('/api/admin/login', { pin });
-        location.href = '/admin.php';
+        location.href = '/admin';
       } catch (e) {
         failed++;
         if (failed >= MAX_ATTEMPTS || e.message.toLowerCase().includes('troppi tentativi')) {

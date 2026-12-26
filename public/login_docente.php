@@ -1,8 +1,8 @@
 <?php
-// Login riservato ai docenti: dopo l'accesso si entra in /docente.php.
+// Login riservato ai docenti: dopo l'accesso si entra in /docente.
 require_once __DIR__ . '/../php/auth.php';
 header('Cache-Control: no-store, no-cache, must-revalidate');
-if (teacherSession()) { header('Location: /docente.php'); exit; }
+if (teacherSession()) { header('Location: /docente'); exit; }
 ?>
 <!doctype html>
 <html lang="it">
@@ -118,7 +118,7 @@ if (teacherSession()) { header('Location: /docente.php'); exit; }
       setLoading($('loginBtn'), true, 'Accesso...');
       try {
         await API.post('/api/teacher/login', { teacherId: id, password });
-        location.href = '/docente.php';
+        location.href = '/docente';
       } catch (e) {
         failed++;
         if (failed >= MAX_ATTEMPTS || e.message.toLowerCase().includes('troppi tentativi')) {

@@ -21,8 +21,9 @@ $publicDir = realpath(__DIR__ . '/public');
 $candidate = realpath($publicDir . $path);
 if ($publicDir && $candidate && str_starts_with($candidate, $publicDir . DIRECTORY_SEPARATOR) && is_file($candidate)) {
     $ext = strtolower(pathinfo($candidate, PATHINFO_EXTENSION));
-    // I file PHP vanno eseguiti dal server built-in, mai stampati come testo.
-    if ($ext === 'php') return false;
+    // Esegue i file PHP della cartella public senza dipendere dalla document root
+    // del server built-in (funziona sia con 'php -S ... router.php' sia con '-t public').
+    if ($ext === 'php') { require $candidate; return true; }
     if (str_starts_with(basename($candidate), '.') || in_array($ext, ['db','db-wal','db-shm','sqlite','ini','log','bak'], true)) {
         http_response_code(403);
         echo 'Accesso negato';

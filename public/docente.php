@@ -2,7 +2,7 @@
 // Accesso riservato: senza sessione docente si viene indirizzati al login dedicato.
 require_once __DIR__ . '/../php/auth.php';
 header('Cache-Control: no-store, no-cache, must-revalidate');
-if (!teacherSession()) { header('Location: /login_docente.php'); exit; }
+if (!teacherSession()) { header('Location: /login_docente'); exit; }
 ?>
 <!doctype html>
 <html lang="it">
@@ -215,7 +215,7 @@ if (!teacherSession()) { header('Location: /login_docente.php'); exit; }
     async function logout() {
       try { await API.post('/api/logout', {}); } catch {}
       stopLive();
-      location.href = '/login_docente.php';
+      location.href = '/login_docente';
     }
 
     function renderQueue(data) {

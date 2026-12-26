@@ -4,7 +4,7 @@ require_once __DIR__ . '/../php/auth.php';
 header('Cache-Control: no-store, no-cache, must-revalidate');
 // Gate segreto opzionale: ?k=CHIAVE lo salva in sessione (confronto a tempo costante).
 if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagina non trovata'); }
-if (empty($_SESSION['admin'])) { header('Location: /login_admin.php'); exit; }
+if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
 ?>
 <!doctype html>
 <html lang="it">
@@ -299,7 +299,7 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin.php'); exit; }
 
     async function logout() {
       try { await API.post('/api/logout', {}); } catch {}
-      location.href = '/login_admin.php';
+      location.href = '/login_admin';
     }
 
     async function showDashboard() {
