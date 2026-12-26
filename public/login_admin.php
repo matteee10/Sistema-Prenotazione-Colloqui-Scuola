@@ -3,8 +3,13 @@
 require_once __DIR__ . '/../php/auth.php';
 header('Cache-Control: no-store, no-cache, must-revalidate');
 // Gate segreto opzionale: ?k=CHIAVE lo salva in sessione (confronto a tempo costante).
-if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagina non trovata'); }
-if (!empty($_SESSION['admin'])) { header('Location: /admin'); exit; }
+$needsKey = !adminGateValid();
+// Sito online (PUBLIC_MODE=1): senza chiave l'area resta nascosta.
+if ($needsKey && PUBLIC_MODE) { http_response_code(404); exit('Pagina non trovata'); }
+// Chiave accettata: la toglie dalla barra degli indirizzi.
+if (!$needsKey && isset($_GET['k'])) { header('Location: /login_admin'); exit; }
+if (!$needsKey && !empty($_SESSION['admin'])) { header('Location: /admin'); exit; }
+$wrongKey = $needsKey && isset($_GET['k']);
 ?>
 <!doctype html>
 <html lang="it">
@@ -47,6 +52,33 @@ if (!empty($_SESSION['admin'])) { header('Location: /admin'); exit; }
 
     <div id="notice" class="notice" role="status" aria-live="polite" style="display:none"></div>
 
+<?php if ($needsKey): ?>
+    <?php if ($wrongKey): ?>
+    <div class="notice notice-error" role="alert" style="display:block">Chiave non valida. Dopo troppi tentativi bisogna aspettare 5 minuti.</div>
+    <?php endif; ?>
+    <form class="card card-accent login-wrap" method="get" action="/login_admin">
+      <div class="card-header">
+        <div class="card-title">
+          <span class="step-badge">★</span>
+          <div>
+            <h3>Area protetta</h3>
+            <p>Inserisci la chiave riservata, poi ti verrà chiesto il PIN.</p>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="adminKey">Chiave riservata</label>
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">✦</span>
+          <input type="password" id="adminKey" name="k" autocomplete="off" required>
+        </div>
+        <div class="help">È il valore di <span class="mono">ADMIN_KEY</span> impostato all'avvio del server.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" type="submit">Continua</button>
+      </div>
+    </form>
+<?php else: ?>
     <section class="card card-accent login-wrap">
       <div class="card-header">
         <div class="card-title">
@@ -63,18 +95,20 @@ if (!empty($_SESSION['admin'])) { header('Location: /admin'); exit; }
           <span class="input-icon" aria-hidden="true">✦</span>
           <input type="password" id="adminPin" inputmode="numeric" autocomplete="current-password" placeholder="PIN admin">
         </div>
-        <div class="help">PIN iniziale predefinito: <span class="mono">1234</span> (cambialo dopo il primo accesso). Puoi sbagliare al massimo 5 volte; poi occorre ricaricare la pagina. Se l'area è protetta da chiave, apri questa pagina con il link riservato fornito alla scuola.</div>
+        <div class="help"><?php if (settingGet('admin_pin_changed', '0') !== '1'): ?>PIN iniziale predefinito: <span class="mono">1234</span> (cambialo dopo il primo accesso). <?php endif; ?>Puoi sbagliare al massimo 5 volte; poi occorre ricaricare la pagina.</div>
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-block" id="loginBtn">Entra</button>
         <button class="btn btn-secondary btn-block" id="reloadBtn" type="button" style="display:none;">Ricarica la pagina</button>
       </div>
     </section>
+<?php endif; ?>
 
     <p class="footer-note">Sistema locale. I dati restano nel Raspberry Pi della scuola. Nessun account, nessun cloud.</p>
   </main>
 
   <script src="/common.js"></script>
+<?php if (!$needsKey): ?>
   <script>
     const MAX_ATTEMPTS = 5;
     let failed = 0;
@@ -114,5 +148,6 @@ if (!empty($_SESSION['admin'])) { header('Location: /admin'); exit; }
     $('adminPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
     $('reloadBtn').addEventListener('click', () => location.reload());
   </script>
+<?php endif; ?>
 </body>
 </html>

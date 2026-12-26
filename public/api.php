@@ -94,8 +94,11 @@ if ($method === 'GET' && $route === '/api/session') {
     jsonResponse(['authenticated' => false, 'role' => null, 'admin' => false, 'teacher' => null]);
 }
 if ($method === 'POST' && $route === '/api/logout') {
+    // Chi ha già usato la chiave riservata può tornare al login dopo "Esci".
+    $gate = !empty($_SESSION['admin_gate']);
     $_SESSION = [];
     session_regenerate_id(true);
+    if ($gate) $_SESSION['admin_gate'] = true;
     jsonResponse(['ok' => true]);
 }
 if ($method === 'GET' && $route === '/api/teachers') {
@@ -338,8 +341,12 @@ if ($method === 'GET' && $route === '/api/admin/auto-reset') {
 
 if ($method === 'POST' && $route === '/api/admin/auto-reset') {
     $body = requireJson();
-    settingSet('auto_reset_enabled', !empty($body['enabled']) ? '1' : '0');
-    settingSet('auto_reset_time', trim((string) ($body['time'] ?? '22:00')));
+    $enabled = !empty($body['enabled']);
+    $time = trim((string) ($body['time'] ?? ''));
+    // Un orario vuoto o tipo "9:30" sballerebbe il confronto fatto da cron.php.
+    if (($enabled || $time !== '') && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) badRequest('Orario non valido: usa il formato HH:MM, es. 23:30');
+    settingSet('auto_reset_enabled', $enabled ? '1' : '0');
+    settingSet('auto_reset_time', $time);
     jsonResponse(['ok' => true]);
 }
 
@@ -347,7 +354,7 @@ if ($method === 'POST' && $route === '/api/admin/change-pin') {
     $body = requireJson();
     if (!verifySecret((string) ($body['currentPin'] ?? ''), settingGet('admin_pin', ''))) badRequest('PIN attuale errato', 401);
     $new = trim((string) ($body['newPin'] ?? ''));
-    if (strlen($new) < 4) badRequest('Il nuovo PIN deve avere almeno 4 caratteri');
+    if (!preg_match('/^\d{4,8}$/', $new)) badRequest('Il nuovo PIN deve avere da 4 a 8 cifre');
     settingSet('admin_pin', hashSecret($new));
     settingSet('admin_pin_changed', '1');
     session_regenerate_id(true);

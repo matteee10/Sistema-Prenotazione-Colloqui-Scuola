@@ -3,7 +3,11 @@
 require_once __DIR__ . '/../php/auth.php';
 header('Cache-Control: no-store, no-cache, must-revalidate');
 // Gate segreto opzionale: ?k=CHIAVE lo salva in sessione (confronto a tempo costante).
-if (ADMIN_KEY !== '' && !adminGateValid()) { http_response_code(404); exit('Pagina non trovata'); }
+if (!adminGateValid()) {
+    // Online l'area resta nascosta; in rete locale la chiave si chiede nel login.
+    if (PUBLIC_MODE) { http_response_code(404); exit('Pagina non trovata'); }
+    header('Location: /login_admin'); exit;
+}
 if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
 ?>
 <!doctype html>
@@ -45,7 +49,7 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
       <img class="hero-logo-watermark" src="/logo.png" alt="" aria-hidden="true">
     </div>
 
-    <div id="notice" class="notice no-print" style="display:none"></div>
+    <div class="no-print"><div id="notice" class="notice" style="display:none"></div></div>
 
     <!-- DASHBOARD (accesso verificato dal server) -->
     <div id="dashboard">
@@ -330,6 +334,7 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
         await API.post('/api/admin/settings', { publicUrl: url });
         $('publicUrlStatus').textContent = 'Salvato.';
         showNotice($('notice'), 'Indirizzo pubblico aggiornato.', 'success');
+        await loadInfo();
       } catch (e) {
         showNotice($('notice'), e.message, 'error');
       } finally {
@@ -338,24 +343,13 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
     }
 
     async function loadInfo() {
-      try {
-        await loadPublicUrl();
-        const info = await API.get('/api/info');
-        const urls = info.urls || [];
-        if (urls.length > 0) {
-          baseUrl = urls[0];
-          $('networkInfo').innerHTML = 'Apri da telefono sulla rete Wi‑Fi della scuola: <span class="mono">' + escapeHtml(urls[0]) + '</span>'
-            + (urls.length > 1 ? '<br><span class="small muted">Altri indirizzi: ' + urls.slice(1).map(u => escapeHtml(u)).join(', ') + '</span>' : '');
-          $('qrBaseUrl').value = baseUrl;
-        } else {
-          baseUrl = location.origin;
-          $('networkInfo').textContent = 'Indirizzo: ' + location.origin;
-          $('qrBaseUrl').value = baseUrl;
-        }
-      } catch {
-        baseUrl = location.origin;
-        $('qrBaseUrl').value = baseUrl;
-      }
+      await loadPublicUrl();
+      // Il QR usa l'indirizzo pubblico salvato, altrimenti quello con cui è aperta la pagina.
+      baseUrl = $('publicUrlInput').value.trim() || location.origin;
+      $('qrBaseUrl').value = baseUrl;
+      const soloQuestoPc = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseUrl);
+      $('networkInfo').innerHTML = 'Indirizzo usato nei QR: <span class="mono">' + escapeHtml(baseUrl) + '</span>'
+        + (soloQuestoPc ? '<br><span class="small muted">I telefoni non possono aprire questo indirizzo: salva più in basso l\'indirizzo IP del Raspberry.</span>' : '');
     }
 
     async function loadTeachers() {
@@ -442,7 +436,7 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
       printHeader.className = 'print-header no-screen';
       printHeader.innerHTML = `
         <div class="print-logo"><img src="/logo.png" alt="Logo ITT Fermi"></div>
-        <div class="print-school">ITT FERMI · COLLIQUI SCUOLA-FAMIGLIA</div>
+        <div class="print-school">ITT FERMI · COLLOQUI SCUOLA-FAMIGLIA</div>
         <div class="print-teacher">${escapeHtml(teacher.name)}</div>
         ${teacher.subject ? `<div class="print-subject">${escapeHtml(teacher.subject)}</div>` : ''}
         <div class="print-room">${teacher.room ? escapeHtml(teacher.room) : ''}</div>
@@ -457,7 +451,6 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
         </ol>
       `;
       $('qrCard').insertBefore(printHeader, $('qrCard').firstChild);
-      $('qrCode').appendChild(printSteps);
 
       try {
         const qr = qrcode(0, 'M');
@@ -470,11 +463,14 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
           img.alt = `QR code per ${teacher.name}`;
           img.style.width = '220px';
           img.style.height = '220px';
+          img.style.display = 'block';
+          img.style.margin = '0 auto';
         }
       } catch (e) {
         $('qrCode').innerHTML = '<p class="notice notice-error">Errore nella generazione del QR.</p>';
         console.error(e);
       }
+      $('qrCode').appendChild(printSteps);
 
       $('qrCard').style.display = 'block';
       $('qrCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -575,21 +571,24 @@ if (empty($_SESSION['admin'])) { header('Location: /login_admin'); exit; }
     async function loadAutoResetConfig() {
       try {
         const data = await API.get('/api/admin/auto-reset');
-        $('autoResetEnabled').value = data.config.enabled ? '1' : '0';
-        $('autoResetTime').value = data.config.time || '';
-        $('autoResetStatus').textContent = data.config.lastRunDate
-          ? `Ultimo azzeramento automatico: ${data.config.lastRunDate}`
+        $('autoResetEnabled').value = data.enabled ? '1' : '0';
+        $('autoResetTime').value = data.time || '';
+        $('autoResetStatus').textContent = data.lastRun
+          ? `Ultimo azzeramento automatico: ${data.lastRun}`
           : 'Nessun azzeramento automatico effettuato.';
       } catch { /* ignore */ }
     }
 
     async function saveAutoResetConfig() {
       clearNotice($('notice'));
+      const enabled = $('autoResetEnabled').value === '1';
+      const time = $('autoResetTime').value.trim();
+      if ((enabled || time) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+        showNotice($('notice'), 'Scrivi l\'orario nel formato HH:MM, es. 23:30.', 'warn');
+        return;
+      }
       try {
-        await API.post('/api/admin/auto-reset', {
-          enabled: $('autoResetEnabled').value === '1',
-          time: $('autoResetTime').value.trim(),
-        });
+        await API.post('/api/admin/auto-reset', { enabled, time });
         showNotice($('notice'), 'Impostazioni auto reset salvate.', 'success');
         await loadAutoResetConfig();
       } catch (e) {
